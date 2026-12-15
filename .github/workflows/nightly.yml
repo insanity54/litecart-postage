@@ -63,7 +63,7 @@ jobs:
           # Lint a couple of core shipping modules as a canary that the PHP version can parse LiteCart code.
           php -l litecart/public_html/includes/modules/shipping/sm_zone_weight.inc.php
 
-      - name: Smoke test: module can be loaded by PHP alongside a LiteCart-like stub
+      - name: "Smoke test: module can be loaded by PHP alongside a LiteCart-like stub"
         run: |
           php -r '
             // Minimal smoke test: file is loadable and class is defined with expected API.
