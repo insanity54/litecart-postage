@@ -44,7 +44,7 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 - **Icon**: image path (default `images/forever-stamp.jpg`).
 - **Geo Zone / Tax Class / Priority / Status**: standard LiteCart shipping module options.
 
-The module settings page also shows an admin-only note with the USPS First-Class letter/flat rules (per-category size/weight limits, rectangular and flexibility requirements, the letter nonmachinable surcharge, and when flats are charged package prices). With the envelope-tester vMod installed, the settings page additionally offers one-click envelope presets (#10, 6×9 mailer, 9×12 large envelope (flats)) and a live tester that shows how a sample item would mail with your current settings.
+The module settings page also shows an admin-only note with the USPS First-Class letter/flat rules (per-category size/weight limits, rectangular and flexibility requirements, the letter nonmachinable surcharge, and when flats are charged package prices). With the envelope-tester vMod installed, the settings page additionally offers one-click envelope presets (#10, 6×9 mailer, 9×12 and 10×13 large envelopes (flats)) and a live tester that shows how a sample item would mail with your current settings.
 
 ## Product setup
 

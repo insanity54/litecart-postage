@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <vmod>
   <name>USPS First Class - envelope tester and presets</name>
-  <version>1.3.0</version>
+  <version>1.4.0</version>
   <description>Adds an envelope preset picker, a live eligibility tester, and USPS-maxima validation (blocks saving oversized envelopes) to the USPS First Class Mail module settings page.</description>
   <author>Chris Grimmett</author>
 
@@ -52,6 +52,7 @@
       <div style="margin-bottom: 12px;">
         <strong>Large Envelope (flats) presets:</strong>
         <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="12" data-height="9" data-thickness="0.75" data-weight="0.6">9×12 in large envelope (flats)</button>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="13" data-height="10" data-thickness="0.75" data-weight="0.7">10×13 in large envelope (flats)</button>
         <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="15" data-height="12" data-thickness="0.75" data-weight="1">USPS large envelope (flats) maximum (reset)</button>
       </div>
       <div class="form-group">
