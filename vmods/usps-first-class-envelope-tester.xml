@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <vmod>
   <name>USPS First Class - envelope tester and presets</name>
-  <version>1.2.0</version>
+  <version>1.3.0</version>
   <description>Adds an envelope preset picker, a live eligibility tester, and USPS-maxima validation (blocks saving oversized envelopes) to the USPS First Class Mail module settings page.</description>
   <author>Chris Grimmett</author>
 
@@ -50,9 +50,9 @@
         <button type="button" class="btn btn-default btn-sm" data-usps-preset="letter" data-length="11.5" data-height="6.125" data-thickness="0.25" data-weight="0.5">USPS letter maximum (reset)</button>
       </div>
       <div style="margin-bottom: 12px;">
-        <strong>Flat envelope presets:</strong>
-        <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="12" data-height="9" data-thickness="0.75" data-weight="0.6">9×12 in flat envelope</button>
-        <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="15" data-height="12" data-thickness="0.75" data-weight="1">USPS flat maximum (reset)</button>
+        <strong>Large Envelope (flats) presets:</strong>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="12" data-height="9" data-thickness="0.75" data-weight="0.6">9×12 in large envelope (flats)</button>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="15" data-height="12" data-thickness="0.75" data-weight="1">USPS large envelope (flats) maximum (reset)</button>
       </div>
       <div class="form-group">
         <label for="usps-test-length">Test item length (in)</label>
@@ -101,13 +101,13 @@
         var errors = [];
         ['letter', 'flat'].forEach(function(cat) {
           var cfg = LIMITS[cat];
-          var label = cat === 'letter' ? 'Letter' : 'Flat';
+          var label = cat === 'letter' ? 'Letter envelope' : 'Large envelope (flats)';
           var dims = [];
           var ok = true;
           ['length', 'height', 'thickness'].forEach(function(side) {
             var v = field(cat + '_envelope_' + side + '_in');
             if (!(v > 0)) {
-              errors.push(label + ' envelope ' + side + ' must be a number greater than 0.');
+              errors.push(label + ' ' + side + ' must be a number greater than 0.');
               ok = false;
             } else {
               dims.push(v);
@@ -116,14 +116,14 @@
           if (ok) {
             var s = sortDesc(dims);
             if (s[0] > cfg.dims[0] || s[1] > cfg.dims[1] || s[2] > cfg.dims[2]) {
-              errors.push(label + ' envelope (' + s.map(fmt).join(' × ') + ' in) exceeds the USPS maxima (' + cfg.dims.map(fmt).join(' × ') + ' in).');
+              errors.push(label + ' (' + s.map(fmt).join(' × ') + ' in) exceeds the USPS maxima (' + cfg.dims.map(fmt).join(' × ') + ' in).');
             }
           }
           var w = field(cat + '_envelope_weight_oz');
           if (isNaN(w) || w < 0) {
-            errors.push(label + ' envelope weight must be a number (0 or more).');
+            errors.push(label + ' weight must be a number (0 or more).');
           } else if (w >= cfg.maxOz) {
-            errors.push(label + ' envelope weight must be under the ' + fmt(cfg.maxOz) + ' oz USPS limit.');
+            errors.push(label + ' weight must be under the ' + fmt(cfg.maxOz) + ' oz USPS limit.');
           }
         });
         return errors;
@@ -210,9 +210,9 @@
           if (!result) reason = 'It fits your letter envelope, but item + envelope is ' + fmt(W + letterEnvW) + ' oz — not under the 3.5 oz letter limit.';
         } else if (flatFits) {
           result = verdict('flat', flatEnvW);
-          if (!result) reason = 'It fits your flat envelope, but item + envelope is ' + fmt(W + flatEnvW) + ' oz — not under the 13 oz flat limit.';
+          if (!result) reason = 'It fits your large envelope (flats), but item + envelope is ' + fmt(W + flatEnvW) + ' oz — not under the 13 oz large envelope (flats) limit.';
         } else if (letterEnv[0] > LIMITS.letter.dims[0] || letterEnv[1] > LIMITS.letter.dims[1] || letterEnv[2] > LIMITS.letter.dims[2]) {
-          reason = 'Your letter envelope is larger than the USPS letter maxima (11.5 × 6.125 × 0.25 in), so it can never mail as a letter — and the item does not fit your flat envelope.';
+          reason = 'Your letter envelope is larger than the USPS letter maxima (11.5 × 6.125 × 0.25 in), so it can never mail as a letter — and the item does not fit your large envelope (flats).';
         } else {
           reason = 'It does not fit either envelope as configured — compare the item size with your envelope sizes above.';
         }

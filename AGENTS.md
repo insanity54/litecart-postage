@@ -25,6 +25,7 @@ This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that o
 - Do not offer the option until a shipping address is present, and respect the `allow_flats` toggle.
 - Postage is ounce-based (not flat): first ounce + per-additional-ounce (fractions round up to the next ounce), plus optional handling fee.
 - Use `language::translate()` for user-facing strings.
+- Refer to flats as “Large Envelope (flats)” (USPS terminology), not “Flat envelope”, in user-facing text and docs. Internal setting keys/method names use `flat` for compatibility and do not need renaming.
 - Avoid hard-coding store-specific assumptions; make behavior configurable via module settings.
 
 ## Local checks

@@ -17,7 +17,7 @@
         . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_letter', 'Letters: rectangular, up to 11-1/2" long, 6-1/8" high, 1/4" thick, and 3.5 oz.') .'<br>'
         . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_flat', 'Flats: exceed at least one letter limit, but no more than 15" long, 12" high, or 3/4" thick, up to 13 oz; must be rectangular, flexible (not rigid), and uniformly thick.') .'<br>'
         . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_package', 'Rigid, lumpy, square, or vertical letters (or letters with clasps, string, or buttons) are nonmachinable: they still mail as letters, with a $0.49 surcharge (currently), not at package prices. Flats that are rigid, nonrectangular, not uniformly thick, or exceed the flat maxima are charged package prices.') .'<br><br>'
-        . language::translate(__CLASS__.':text_usps_rules_note', 'This module checks that each item fits in your letter or flat envelope, and that the envelope itself meets USPS size and weight limits. It cannot detect rigidity, uneven thickness, or other nonmachinable characteristics, so confirm those manually — they can add a surcharge to a letter or make a flat ineligible at flat prices.');
+        . language::translate(__CLASS__.':text_usps_rules_note', 'This module checks that each item fits in your letter envelope or large envelope (flats), and that the envelope itself meets USPS size and weight limits. It cannot detect rigidity, uneven thickness, or other nonmachinable characteristics, so confirm those manually — they can add a surcharge to a letter or cause a large envelope (flats) to be charged package prices.');
     }
 
     public function options($items, $subtotal, $tax, $currency_code, $customer) {
@@ -249,12 +249,12 @@
 
       $categories = [
         'letter' => [
-          'label' => 'Letter',
+          'noun' => 'Letter envelope',
           'limits' => [self::USPS_LETTER_MAX_LENGTH_IN, self::USPS_LETTER_MAX_HEIGHT_IN, self::USPS_LETTER_MAX_THICKNESS_IN],
           'max_oz' => self::USPS_LETTER_MAX_OZ,
         ],
         'flat' => [
-          'label' => 'Flat',
+          'noun' => 'Large envelope (flats)',
           'limits' => [self::USPS_MAX_LENGTH_IN, self::USPS_MAX_HEIGHT_IN, self::USPS_MAX_THICKNESS_IN],
           'max_oz' => self::USPS_MAX_OZ,
         ],
@@ -269,7 +269,7 @@
         foreach (['length', 'height', 'thickness'] as $side) {
           $value = $settings[$category . '_envelope_' . $side . '_in'] ?? null;
           if (!is_numeric($value) || (float)$value <= 0) {
-            $errors[] = $config['label'] . ' envelope ' . $side . ' must be a number greater than 0.';
+            $errors[] = $config['noun'] . ' ' . $side . ' must be a number greater than 0.';
             $dims_valid = false;
           } else {
             $dims[] = (float)$value;
@@ -281,7 +281,7 @@
           rsort($sorted);
           $limits = $config['limits'];
           if ($sorted[0] > $limits[0] || $sorted[1] > $limits[1] || $sorted[2] > $limits[2]) {
-            $errors[] = $config['label'] . ' envelope ('
+            $errors[] = $config['noun'] . ' ('
               . implode(' × ', array_map([self::class, 'format_dimension'], $sorted)) . ' in) exceeds the USPS maxima ('
               . implode(' × ', array_map([self::class, 'format_dimension'], $limits)) . ' in).';
           }
@@ -289,9 +289,9 @@
 
         $weight = $settings[$category . '_envelope_weight_oz'] ?? null;
         if (!is_numeric($weight) || (float)$weight < 0) {
-          $errors[] = $config['label'] . ' envelope weight must be a number (0 or more).';
+          $errors[] = $config['noun'] . ' weight must be a number (0 or more).';
         } elseif ((float)$weight >= $config['max_oz']) {
-          $errors[] = $config['label'] . ' envelope weight must be under the ' . self::format_dimension($config['max_oz']) . ' oz USPS limit.';
+          $errors[] = $config['noun'] . ' weight must be under the ' . self::format_dimension($config['max_oz']) . ' oz USPS limit.';
         }
       }
 
@@ -333,9 +333,9 @@
      * The item must fit inside the envelope, and the envelope as mailed
      * must itself satisfy USPS limits: a piece in the letter envelope is
      * a letter (<= 11-1/2 x 6-1/8 x 1/4 in); a piece that only fits the
-     * flat envelope, but within flat limits (15 x 12 x 3/4 in), is a
+     * large envelope (flats), but within its limits (15 x 12 x 3/4 in), is a
      * flat; anything else would be a package (ineligible here). Items
-     * are checked individually; if any item needs the flat envelope,
+     * are checked individually; if any item needs the large envelope (flats),
      * the mailpiece is a flat. Missing/invalid dimensions make the
      * mailpiece ineligible (null). Weight eligibility is checked
      * separately against the category limit, using the envelope weight.
@@ -583,29 +583,29 @@
         [
           'key' => 'flat_envelope_length_in',
           'default_value' => '15',
-          'title' => language::translate(__CLASS__.':title_flat_envelope_length_in', 'Flat Envelope Length (in)'),
-          'description' => language::translate(__CLASS__.':description_flat_envelope_length_in', 'Outer length of your flat envelope'),
+          'title' => language::translate(__CLASS__.':title_flat_envelope_length_in', 'Large Envelope (flats) Length (in)'),
+          'description' => language::translate(__CLASS__.':description_flat_envelope_length_in', 'Outer length of your large envelope (flats)'),
           'function' => 'decimal()',
         ],
         [
           'key' => 'flat_envelope_height_in',
           'default_value' => '12',
-          'title' => language::translate(__CLASS__.':title_flat_envelope_height_in', 'Flat Envelope Height (in)'),
-          'description' => language::translate(__CLASS__.':description_flat_envelope_height_in', 'Outer height of your flat envelope'),
+          'title' => language::translate(__CLASS__.':title_flat_envelope_height_in', 'Large Envelope (flats) Height (in)'),
+          'description' => language::translate(__CLASS__.':description_flat_envelope_height_in', 'Outer height of your large envelope (flats)'),
           'function' => 'decimal()',
         ],
         [
           'key' => 'flat_envelope_thickness_in',
           'default_value' => '0.75',
-          'title' => language::translate(__CLASS__.':title_flat_envelope_thickness_in', 'Flat Envelope Thickness (in)'),
-          'description' => language::translate(__CLASS__.':description_flat_envelope_thickness_in', 'Thickest contents your flat envelope can hold'),
+          'title' => language::translate(__CLASS__.':title_flat_envelope_thickness_in', 'Large Envelope (flats) Thickness (in)'),
+          'description' => language::translate(__CLASS__.':description_flat_envelope_thickness_in', 'Thickest contents your large envelope (flats) can hold'),
           'function' => 'decimal()',
         ],
         [
           'key' => 'flat_envelope_weight_oz',
           'default_value' => '1',
-          'title' => language::translate(__CLASS__.':title_flat_envelope_weight_oz', 'Flat Envelope Weight (oz)'),
-          'description' => language::translate(__CLASS__.':description_flat_envelope_weight_oz', 'Empty weight of your flat envelope'),
+          'title' => language::translate(__CLASS__.':title_flat_envelope_weight_oz', 'Large Envelope (flats) Weight (oz)'),
+          'description' => language::translate(__CLASS__.':description_flat_envelope_weight_oz', 'Empty weight of your large envelope (flats)'),
           'function' => 'decimal()',
         ],
         [

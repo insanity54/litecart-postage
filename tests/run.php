@@ -57,18 +57,18 @@ foreach (['letter_envelope_length_in', 'letter_envelope_height_in', 'letter_enve
 assert_same_float(11.5, $module->get_letter_envelope_in()[0], 'letter envelope length');
 assert_same_float(6.125, $module->get_letter_envelope_in()[1], 'letter envelope height');
 assert_same_float(0.25, $module->get_letter_envelope_in()[2], 'letter envelope thickness');
-assert_same_float(15.0, $module->get_flat_envelope_in()[0], 'flat envelope length');
-assert_same_float(12.0, $module->get_flat_envelope_in()[1], 'flat envelope height');
-assert_same_float(0.75, $module->get_flat_envelope_in()[2], 'flat envelope thickness');
+assert_same_float(15.0, $module->get_flat_envelope_in()[0], 'large envelope (flats) length');
+assert_same_float(12.0, $module->get_flat_envelope_in()[1], 'large envelope (flats) height');
+assert_same_float(0.75, $module->get_flat_envelope_in()[2], 'large envelope (flats) thickness');
 assert_same_float(0.5, $module->get_letter_envelope_weight_oz(), 'letter envelope weight is 0.5 oz');
-assert_same_float(1.0, $module->get_flat_envelope_weight_oz(), 'flat envelope weight is 1 oz');
+assert_same_float(1.0, $module->get_flat_envelope_weight_oz(), 'large envelope (flats) weight is 1 oz');
 assert_same_float(12.0, $module->get_effective_max_weight_oz(), 'effective flat max is 13 oz minus envelope weight');
 assert_same_float(3.0, $module->get_effective_letter_max_weight_oz(), 'effective letter max is 3.5 oz minus envelope weight');
-assert_true(sm_usps_first_class::is_eligible_total(11.5 + 1.0, 13) === true, '11.5 oz product + 1 oz flat envelope is under 13 oz');
-assert_true(sm_usps_first_class::is_eligible_total(12.0 + 1.0, 13) === false, '12 oz product + 1 oz flat envelope hits the 13 oz limit');
+assert_true(sm_usps_first_class::is_eligible_total(11.5 + 1.0, 13) === true, '11.5 oz product + 1 oz large envelope (flats) is under 13 oz');
+assert_true(sm_usps_first_class::is_eligible_total(12.0 + 1.0, 13) === false, '12 oz product + 1 oz large envelope (flats) hits the 13 oz limit');
 assert_true(sm_usps_first_class::is_eligible_total(3.0 + 0.5, 3.5) === false, '3 oz product + 0.5 oz letter envelope hits the 3.5 oz limit');
 $module->settings['flat_envelope_weight_oz'] = '0.5';
-assert_same_float(12.5, $module->get_effective_max_weight_oz(), 'flat envelope weight is configurable');
+assert_same_float(12.5, $module->get_effective_max_weight_oz(), 'large envelope (flats) weight is configurable');
 $module->settings['flat_envelope_weight_oz'] = '20';
 assert_same_float(13.0, $module->get_flat_envelope_weight_oz(), 'envelope weight clamps to 13 oz');
 assert_same_float(0.0, $module->get_effective_max_weight_oz(), 'effective flat max cannot go below zero');
@@ -105,7 +105,7 @@ assert_same_float(14.75, $module->get_flat_envelope_in()[0], 'legacy flat size m
 assert_same_float(0.5, $module->get_flat_envelope_in()[2], 'legacy flat thickness is 0.75 minus the 0.25 margin');
 unset($module->settings['letter_weight_margin_oz'], $module->settings['flat_weight_margin_oz'], $module->settings['letter_size_margin_in'], $module->settings['flat_size_margin_in']);
 assert_same_float(0.5, $module->get_letter_envelope_weight_oz(), 'letter envelope weight defaults to 0.5 oz');
-assert_same_float(15.0, $module->get_flat_envelope_in()[0], 'flat envelope defaults to the USPS max');
+assert_same_float(15.0, $module->get_flat_envelope_in()[0], 'large envelope (flats) defaults to the USPS max');
 $module->settings['letter_envelope_length_in'] = $saved_letter_env[0];
 $module->settings['letter_envelope_height_in'] = $saved_letter_env[1];
 $module->settings['letter_envelope_thickness_in'] = $saved_letter_env[2];
@@ -177,15 +177,15 @@ assert_same('flat', $module->classify_mailpiece([$item_dims]), '10x7x0.5 in exce
 assert_same('flat', $module->classify_mailpiece([['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), 'over 11-1/2 in long is a flat');
 assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.2, 'dim_class' => 'in']]), 'over 6-1/8 in high is a flat');
 assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.3, 'dim_class' => 'in']]), 'over 1/4 in thick is a flat');
-assert_same('flat', $module->classify_mailpiece([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]), '14.8x11.8x0.6 in fits the max flat envelope');
-assert_same('flat', $module->classify_mailpiece([['dim_x' => 15, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]), '15 in long fits the flat envelope exactly');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]), '14.8x11.8x0.6 in fits the max large envelope (flats)');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 15, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]), '15 in long fits the large envelope (flats) exactly');
 assert_true($module->classify_mailpiece([['dim_x' => 15.1, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === null, 'over 15 in long fits no envelope');
 assert_true($module->classify_mailpiece([['dim_x' => 13, 'dim_y' => 12.1, 'dim_z' => 0.5, 'dim_class' => 'in']]) === null, 'over 12 in high fits no envelope');
 assert_true($module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.76, 'dim_class' => 'in']]) === null, 'over 3/4 in thick fits no envelope');
 assert_same('flat', $module->classify_mailpiece([
   ['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in'],
   ['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in'],
-]), 'any item needing the flat envelope makes the mailpiece a flat');
+]), 'any item needing the large envelope (flats) makes the mailpiece a flat');
 assert_true($module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_class' => 'in']]) === null, 'missing dimension is ineligible');
 assert_true($module->classify_mailpiece([['product_id' => 999]]) === null, 'product without dimensions is ineligible');
 
@@ -197,12 +197,12 @@ assert_same('letter', $module->classify_mailpiece([['dim_x' => 9, 'dim_y' => 4, 
 assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), '10x6 in does not fit the #10 envelope and mails as a flat');
 assert_same('letter', $module->classify_mailpiece([['dim_x' => 2, 'dim_y' => 2, 'dim_z' => 0.004, 'dim_class' => 'in']]), 'sticker fits the #10 letter envelope');
 
-// a smaller flat envelope makes formerly-flat items ineligible
+// a smaller large envelope (flats) makes formerly-flat items ineligible
 $module->settings['flat_envelope_length_in'] = '12';
 $module->settings['flat_envelope_height_in'] = '9';
 $module->settings['flat_envelope_thickness_in'] = '0.5';
-assert_true($module->classify_mailpiece([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]) === null, 'item larger than the flat envelope is ineligible');
-assert_same('flat', $module->classify_mailpiece([['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), '12 in item fits the smaller flat envelope exactly');
+assert_true($module->classify_mailpiece([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]) === null, 'item larger than the large envelope (flats) is ineligible');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), '12 in item fits the smaller large envelope (flats) exactly');
 
 // a letter envelope beyond USPS letter limits cannot mail as a letter
 $module->settings['letter_envelope_length_in'] = '13';
@@ -274,7 +274,7 @@ $bad_env['letter_envelope_weight_oz'] = '3.5';
 assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'letter envelope at the 3.5 oz limit is rejected');
 $bad_env = $valid_env;
 $bad_env['flat_envelope_weight_oz'] = '13';
-assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'flat envelope at the 13 oz limit is rejected');
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'large envelope (flats) at the 13 oz limit is rejected');
 $bad_env = $valid_env;
 $bad_env['flat_envelope_length_in'] = '0';
 assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) >= 1, 'zero envelope dimension is rejected');

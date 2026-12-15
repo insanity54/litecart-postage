@@ -7,8 +7,8 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 - Adds a shipping option for **USPS First-Class Mail Letters** and **Flats** (not to be confused with First-Class Package Service, discontinued in 2023 — there are no parcels).
 - Only appears after the customer has entered a shipping address (country + city/postcode/address), and only if the matching category (**Allow Letters** / **Allow Flats**) is enabled.
 - Uses LiteCart’s built-in product **Weight + Weight Class** and **Dimensions (x/y/z) + Length Class** on every cart item, converted to ounces/inches.
-- You configure the actual envelopes you mail in: a **letter envelope** and a **flat envelope** (outer dimensions + empty weight). An item is eligible when it fits inside its category's envelope, the envelope itself is within USPS limits, and **product weight + envelope weight** is under the category limit (3.5 oz letters, 13 oz flats). Defaults are the USPS maxima, so an unconfigured module accepts anything physically mailable. Missing/invalid/unconvertible weight or dimensions hides the option.
-- Size rules: letters mail in the letter envelope (rectangular, ≤ 11½ × 6⅛ × ¼ in, ≤ 3.5 oz); items that only fit the flat envelope (rectangular, flexible, uniformly thick, ≤ 15 × 12 × ¾ in, ≤ 13 oz) mail as flats. Rigid, lumpy, square, or vertical letters still mail as letters but pay a nonmachinable surcharge (currently $0.49); flats that are rigid, nonrectangular, not uniformly thick, or larger than the flat maxima are charged package prices instead. Rigidity/uniformity can't be detected automatically; the admin note in the module settings explains this.
+- You configure the actual envelopes you mail in: a **letter envelope** and a **large envelope (flats)** (outer dimensions + empty weight). An item is eligible when it fits inside its category's envelope, the envelope itself is within USPS limits, and **product weight + envelope weight** is under the category limit (3.5 oz letters, 13 oz flats). Defaults are the USPS maxima, so an unconfigured module accepts anything physically mailable. Missing/invalid/unconvertible weight or dimensions hides the option.
+- Size rules: letters mail in the letter envelope (rectangular, ≤ 11½ × 6⅛ × ¼ in, ≤ 3.5 oz); items that only fit the large envelope (flats) (rectangular, flexible, uniformly thick, ≤ 15 × 12 × ¾ in, ≤ 13 oz) mail as flats. Rigid, lumpy, square, or vertical letters still mail as letters but pay a nonmachinable surcharge (currently $0.49); flats that are rigid, nonrectangular, not uniformly thick, or larger than the large envelope (flats) maxima are charged package prices instead. Rigidity/uniformity can't be detected automatically; the admin note in the module settings explains this.
 - Postage is calculated by billed whole ounces (fractions round up): `first_oz_cost + (additional_oz * additional_oz_cost) + handling_fee`.
 - Option description shows total weight/effective limit plus a configurable disclaimer.
 
@@ -31,8 +31,8 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 
 - **Letter Envelope Length / Height / Thickness (in)** (numbers, defaults `11.5` / `6.125` / `0.25` — the USPS letter maxima): outer dimensions of your letter envelope; thickness is the thickest contents it can hold. Items must fit inside, and the envelope must stay within USPS letter limits to mail as a letter.
 - **Letter Envelope Weight (oz)** (number, default `0.5`): empty weight of your letter envelope. Added to product weight before checking the USPS 3.5 oz letter limit (default effective cutoff 3 oz).
-- **Flat Envelope Length / Height / Thickness (in)** (numbers, defaults `15` / `12` / `0.75` — the USPS flat maxima): same idea for your flat envelope.
-- **Flat Envelope Weight (oz)** (number, default `1`): empty weight of your flat envelope (default effective cutoff 12 oz of the 13 oz limit).
+- **Large Envelope (flats) Length / Height / Thickness (in)** (numbers, defaults `15` / `12` / `0.75` — the USPS large envelope (flats) maxima): same idea for your large envelope (flats).
+- **Large Envelope (flats) Weight (oz)** (number, default `1`): empty weight of your large envelope (flats) (default effective cutoff 12 oz of the 13 oz limit).
 
 > Envelope values are validated against the USPS maxima when saving (with the envelope-tester vMod): dimensions larger than the maxima, or an envelope weight meeting/exceeding the category limit, are rejected with an error and not saved.
 - **Allow Letters**: enable/disable First-Class letters (rectangular, up to 11½ × 6⅛ × ¼ in, 3.5 oz).
@@ -44,7 +44,7 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 - **Icon**: image path (default `images/forever-stamp.jpg`).
 - **Geo Zone / Tax Class / Priority / Status**: standard LiteCart shipping module options.
 
-The module settings page also shows an admin-only note with the USPS First-Class letter/flat rules (per-category size/weight limits, rectangular and flexibility requirements, the letter nonmachinable surcharge, and when flats are charged package prices). With the envelope-tester vMod installed, the settings page additionally offers one-click envelope presets (#10, 6×9 mailer, 9×12 flat) and a live tester that shows how a sample item would mail with your current settings.
+The module settings page also shows an admin-only note with the USPS First-Class letter/flat rules (per-category size/weight limits, rectangular and flexibility requirements, the letter nonmachinable surcharge, and when flats are charged package prices). With the envelope-tester vMod installed, the settings page additionally offers one-click envelope presets (#10, 6×9 mailer, 9×12 large envelope (flats)) and a live tester that shows how a sample item would mail with your current settings.
 
 ## Product setup
 
