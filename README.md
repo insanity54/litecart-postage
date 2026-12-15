@@ -4,11 +4,11 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 
 ## Behavior
 
-- Adds a shipping option named **USPS First-Class Mail Flat** (USPS ended First-Class Package Service in 2023, so there are no parcels).
-- Only appears after the customer has entered a shipping address (country + city/postcode/address), and only when **Allow Flats** is enabled.
+- Adds a shipping option for **USPS First-Class Mail Letters** and **Flats** (not to be confused with First-Class Package Service, discontinued in 2023 — there are no parcels).
+- Only appears after the customer has entered a shipping address (country + city/postcode/address), and only if the matching category (**Allow Letters** / **Allow Flats**) is enabled.
 - Uses LiteCart’s built-in product **Weight + Weight Class** and **Dimensions (x/y/z) + Length Class** on every cart item, converted to ounces/inches.
-- Eligible only when **product weight + Weight Margin < 13 oz** (equivalently, total weight < `13 oz − Weight Margin`). Missing/invalid/unconvertible weight or dimensions hides the option.
-- Strict size enforcement per item: **each item side + Size Margin** must be <= 15 in (longest), 12 in (next), and 0.75 in (shortest). Items that are rigid or not uniformly thick cannot be detected automatically; the admin note in the module settings explains this.
+- Size determines the category, then weight must qualify for it (**product weight + Weight Margin** must be under the category limit: 3.5 oz for letters, 13 oz for flats). Missing/invalid/unconvertible weight or dimensions hides the option.
+- Size rules (after adding Size Margin to each side): letters fit within 11½ × 6⅛ × ¼ in; flats exceed at least one letter limit but fit within 15 × 12 × ¾ in. Rigid, lumpy, or oversize pieces are packages, not First-Class Mail — rigidity/uniformity can't be detected automatically; the admin note in the module settings explains this.
 - Postage is calculated by billed whole ounces (fractions round up): `first_oz_cost + (additional_oz * additional_oz_cost) + handling_fee`.
 - Option description shows total weight/effective limit plus a configurable disclaimer.
 
@@ -25,9 +25,10 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 
 ## Settings
 
-- **Size Margin (in)** (slider, default `0.25`): inches reserved for envelope/box, tape, and label. Added to each item's dimensions before checking the USPS flat limits (15 in long, 12 in high, 3/4 in thick).
+- **Size Margin (in)** (slider, default `0.25`): inches reserved for envelope/box, tape, and label. Added to each item's dimensions before checking USPS limits (letters: 11½ × 6⅛ × ¼ in; flats: 15 × 12 × ¾ in). Note: with the default margin, padded thickness exceeds the ¼″ letter limit, so thin items classify as flats — use a small margin for letter mailers.
 - **Weight Margin (oz)** (slider, default `1`): ounces reserved for packaging weight (envelope, tape, label). Added to the order's product weight before checking the USPS 13 oz hard limit, so the default effective cutoff is 12 oz.
-- **Allow Flats**: enable/disable First-Class flats entirely.
+- **Allow Letters**: enable/disable First-Class letters (up to 11½ × 6⅛ × ¼ in, 3.5 oz).
+- **Allow Flats**: enable/disable First-Class flats (exceed a letter limit, up to 15 × 12 × ¾ in, 13 oz).
 - **First Ounce Cost**: default `0.82`.
 - **Additional Ounce Cost**: per additional oz/fraction, default `0.29`.
 - **Handling Fee**: added once to calculated postage.

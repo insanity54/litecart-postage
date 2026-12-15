@@ -25,6 +25,7 @@ $module->settings = [
   'status' => '1',
   'size_margin_in' => '0.25',
   'weight_margin_oz' => '1',
+  'allow_letters' => '1',
   'allow_flats' => '1',
   'first_oz_cost' => '0.82',
   'additional_oz_cost' => '0.29',
@@ -98,16 +99,29 @@ assert_same_float(10.0, $module->get_item_dimensions_in(['dim_x' => 25.4, 'dim_y
 assert_true($module->get_item_dimensions_in(['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.5]) === null, 'missing dim class rejected');
 assert_true($module->get_item_dimensions_in(['dim_x' => 0, 'dim_y' => 7, 'dim_z' => 0.5, 'dim_class' => 'in']) === null, 'zero dimension rejected');
 
-// strict First-Class flat size checks (margin subtracted from 15x12x0.75)
-assert_true($module->items_are_dimension_eligible([$item_dims]) === true, '10x7x0.5 in is eligible');
-assert_true($module->items_are_dimension_eligible([['dim_x' => 14.5, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === true, 'just under limits is eligible');
-assert_true($module->items_are_dimension_eligible([['dim_x' => 14.7, 'dim_y' => 11.7, 'dim_z' => 0.5, 'dim_class' => 'in']]) === true, '0.25 in margin added to 14.7x11.7x0.5 stays within limits');
-assert_true($module->items_are_dimension_eligible([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]) === false, '0.25 in margin added to 14.8x11.8x0.6 exceeds limits');
-assert_true($module->items_are_dimension_eligible([['dim_x' => 15, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === false, 'over 15 in long is ineligible');
-assert_true($module->items_are_dimension_eligible([['dim_x' => 13, 'dim_y' => 12, 'dim_z' => 0.5, 'dim_class' => 'in']]) === false, '12 in middle side is ineligible with margin');
-assert_true($module->items_are_dimension_eligible([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.75, 'dim_class' => 'in']]) === false, 'over 3/4 in thick is ineligible');
-assert_true($module->items_are_dimension_eligible([['dim_x' => 10, 'dim_y' => 7, 'dim_class' => 'in']]) === false, 'missing dimension is ineligible');
-assert_true($module->items_are_dimension_eligible([['product_id' => 999]]) === false, 'product without dimensions is ineligible');
+// mailpiece classification by size (size margin added to each side)
+assert_same('flat', $module->classify_mailpiece([$item_dims]), '10x7x0.5 in is a flat');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 14.5, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]), 'just under flat limits is a flat');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 14.7, 'dim_y' => 11.7, 'dim_z' => 0.5, 'dim_class' => 'in']]), '0.25 in margin added to 14.7x11.7x0.5 stays within flat limits');
+assert_true($module->classify_mailpiece([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]) === null, '0.25 in margin added to 14.8x11.8x0.6 exceeds flat limits');
+assert_true($module->classify_mailpiece([['dim_x' => 15, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === null, 'over 15 in long is ineligible');
+assert_true($module->classify_mailpiece([['dim_x' => 13, 'dim_y' => 12, 'dim_z' => 0.5, 'dim_class' => 'in']]) === null, '12 in middle side exceeds flat height with margin');
+assert_true($module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.75, 'dim_class' => 'in']]) === null, 'over 3/4 in thick is ineligible');
+assert_true($module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_class' => 'in']]) === null, 'missing dimension is ineligible');
+assert_true($module->classify_mailpiece([['product_id' => 999]]) === null, 'product without dimensions is ineligible');
+
+// letter classification needs a small/zero size margin (thickness limit is 1/4 in)
+$module->settings['size_margin_in'] = '0';
+assert_same('letter', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), '10x6x0.2 in is a letter');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), 'over 11-1/2 in long is a flat');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.2, 'dim_class' => 'in']]), 'over 6-1/8 in high is a flat');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.3, 'dim_class' => 'in']]), 'over 1/4 in thick is a flat');
+assert_same('flat', $module->classify_mailpiece([
+  ['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in'],
+  ['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in'],
+]), 'any flat-sized item makes the mailpiece a flat');
+$module->settings['size_margin_in'] = '0.25';
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 2, 'dim_y' => 2, 'dim_z' => 0.004, 'dim_class' => 'in']]), 'sticker with 0.25 in margin exceeds letter thickness and is a flat');
 
 // options: only eligible weight + dimensions + address + flats toggle
 $address = ['shipping_address' => ['country_code' => 'US', 'postcode' => '97205']];
@@ -127,5 +141,22 @@ assert_true($module->options([$eligible_item], 0, 0, 'USD', []) === null, 'missi
 $module->settings['allow_flats'] = '0';
 assert_true($module->options([$eligible_item], 0, 0, 'USD', $address) === null, 'flats disabled hides the option');
 $module->settings['allow_flats'] = '1';
+
+// letter-sized order: letters toggle + 3.5 oz category limit
+$module->settings['size_margin_in'] = '0';
+$letter_item = ['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in', 'weight' => 2.0, 'weight_class' => 'oz', 'quantity' => 1];
+$opts_letter = $module->options([$letter_item], 0, 0, 'USD', $address);
+assert_true(is_array($opts_letter), 'letter-sized order returns an option');
+assert_same('USPS First-Class Mail Letter', $opts_letter['options'][0]['name'], 'letter-sized order is labeled as a letter');
+assert_true(strpos($opts_letter['options'][0]['description'], 'First-Class letter: total 2 oz (limit 2.5 oz)') !== false, 'letter description shows letter limit');
+
+$module->settings['allow_letters'] = '0';
+assert_true($module->options([$letter_item], 0, 0, 'USD', $address) === null, 'letters disabled hides letter option');
+$module->settings['allow_letters'] = '1';
+
+$heavy_letter_item = $letter_item;
+$heavy_letter_item['weight'] = 3.0;
+assert_true($module->options([$heavy_letter_item], 0, 0, 'USD', $address) === null, 'letter-sized piece over 3.5 oz with margin is ineligible');
+$module->settings['size_margin_in'] = '0.25';
 
 echo "OK\n";
