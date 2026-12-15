@@ -49,6 +49,27 @@ if (!class_exists('weight')) {
   }
 }
 
+// Minimal length converter stub mirroring LiteCart's length classes.
+if (!class_exists('length')) {
+  class length {
+    public static $classes = [
+      'm'  => ['value' => 1.0],
+      'cm' => ['value' => 100.0],
+      'mm' => ['value' => 1000.0],
+      'in' => ['value' => 39.37],
+      'ft' => ['value' => 3.2808],
+      'yd' => ['value' => 1.0936133],
+    ];
+
+    public static function convert($value, $from, $to) {
+      if ((float)$value == 0) return 0;
+      if ($from == $to) return (float)$value;
+      if (!isset(self::$classes[$from]) || !isset(self::$classes[$to])) return null;
+      return (float)$value * (self::$classes[$to]['value'] / self::$classes[$from]['value']);
+    }
+  }
+}
+
 function assert_true($cond, string $message): void {
   if (!$cond) {
     fwrite(STDERR, "FAIL: {$message}\n");

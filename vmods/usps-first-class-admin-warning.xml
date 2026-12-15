@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <vmod>
-  <name>USPS First Class Weight Attribute Warning</name>
-  <version>1.1.0</version>
-  <description>Shows an admin warning on the product edit page when a product is missing the built-in weight required for USPS First Class Mail eligibility.</description>
-  <author>litecart-postage</author>
+  <name>USPS First Class Weight and Dimensions Warning</name>
+  <version>1.2.0</version>
+  <description>Shows admin warnings on the product edit page when a product is missing the built-in weight or dimensions required for USPS First-Class Mail eligibility checks.</description>
+  <author>Chris Grimmett</author>
 
   <file name="admin/catalog.app/edit_product.inc.php">
     <operation method="after" type="multiline" onerror="warning">
@@ -12,7 +12,7 @@
       ]]></find>
       <insert><![CDATA[
 
-  // USPS First Class postage eligibility warning (litecart-postage)
+  // USPS First-Class Mail eligibility warnings (litecart-postage)
   try {
     $usps_enabled = false;
 
@@ -31,20 +31,35 @@
     }
 
     if ($usps_enabled && !empty($product->data['id'])) {
+      $usps_name = isset($product->data['name'][language::$selected['code']]) && $product->data['name'][language::$selected['code']] !== ''
+        ? $product->data['name'][language::$selected['code']]
+        : language::translate('text_this_item', 'this item');
+
       $usps_weight = isset($product->data['weight']) ? (float)$product->data['weight'] : 0;
       $usps_weight_class = isset($product->data['weight_class']) ? trim((string)$product->data['weight_class']) : '';
 
       if ($usps_weight <= 0 || $usps_weight_class === '') {
-        $usps_name = isset($product->data['name'][language::$selected['code']]) && $product->data['name'][language::$selected['code']] !== ''
-          ? $product->data['name'][language::$selected['code']]
-          : language::translate('text_this_item', 'this item');
         notices::add('warnings', strtr(language::translate('warning_product_missing_usps_weight_attribute', 'Item %name is missing a weight attribute. Please add a weight attribute to facilitate postage eligibility checks.'), [
+          '%name' => $usps_name,
+        ]));
+      }
+
+      $usps_dimensions_missing = false;
+      foreach (['dim_x', 'dim_y', 'dim_z'] as $usps_dim_field) {
+        if (!isset($product->data[$usps_dim_field]) || (float)$product->data[$usps_dim_field] <= 0) {
+          $usps_dimensions_missing = true;
+          break;
+        }
+      }
+      $usps_dim_class = isset($product->data['dim_class']) ? trim((string)$product->data['dim_class']) : '';
+      if ($usps_dimensions_missing || $usps_dim_class === '') {
+        notices::add('warnings', strtr(language::translate('warning_product_missing_usps_dimensions', 'Item %name is missing dimensions. Please add length, width, height, and a length class to facilitate First-Class Mail eligibility checks.'), [
           '%name' => $usps_name,
         ]));
       }
     }
   } catch (Exception $e) {
-    // Fail silently; warning should never break admin product editing.
+    // Fail silently; warnings should never break admin product editing.
   }
       ]]></insert>
     </operation>

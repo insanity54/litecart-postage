@@ -4,13 +4,20 @@
   class sm_usps_first_class {
     public $id = __CLASS__;
     public $name = 'USPS First Class Mail';
-    public $description = 'Offers USPS First Class Mail for eligible orders under a configurable weight limit (default 13 oz).';
-    public $author = 'litecart-postage';
+    public $description = '';
+    public $author = 'Chris Grimmett';
     public $version = '1.0.0';
-    public $website = '';
+    public $website = 'https://github.com/insanity54/litecart-postage';
 
     public function __construct() {
       $this->name = language::translate(__CLASS__.':title', 'USPS First Class Mail');
+      $this->description = language::translate(__CLASS__.':description', 'Offers USPS First-Class Mail flats for eligible orders (USPS discontinued First-Class Package Service in 2023, so parcels are not offered).') . '<br><br>'
+        . '<strong>'. language::translate(__CLASS__.':title_usps_rules', 'USPS rules (admin note)') .'</strong><br>'
+        . language::translate(__CLASS__.':text_usps_rules_intro', 'A First-Class letter or flat must not exceed these measurements:') . '<br>'
+        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_size', 'No more than 15" long, 12" high, or 3/4" thick.') .'<br>'
+        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_rigid', 'Must not be rigid (cannot bend).') .'<br>'
+        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_uniform', 'Must be uniformly thick (not lumpy).') .'<br><br>'
+        . language::translate(__CLASS__.':text_usps_rules_note', 'This module enforces weight and the maximum dimensions above using product dimensions. It cannot detect rigidity or uneven thickness, so confirm those manually.');
     }
 
     public function options($items, $subtotal, $tax, $currency_code, $customer) {
@@ -28,33 +35,28 @@
         }
       }
 
-      $max_oz = $this->get_max_weight_oz();
+      $effective_max_oz = $this->get_effective_max_weight_oz();
       $total_oz = $this->calculate_total_oz($items);
 
       // Missing/invalid weight or not eligible => do not offer.
       if ($total_oz === null) return;
-      if (!$this->is_eligible_total($total_oz, $max_oz)) return;
+      if (!$this->is_eligible_total($total_oz, $effective_max_oz)) return;
 
-      $mail_class = $this->determine_mail_class($total_oz);
-      if ($mail_class === null) return;
+      // Strict item-level dimensional eligibility for First-Class flats.
+      if (!$this->items_are_dimension_eligible($items)) return;
+
+      // All eligible orders are First-Class flats (no First-Class parcels since 2023).
+      if (!$this->allows_flats()) return;
 
       $cost = $this->calculate_shipping_cost($total_oz);
       if ($cost === null) return;
 
-      $title = $mail_class === 'parcel'
-        ? language::translate(__CLASS__.':title_option_parcel', 'USPS First Class Parcel')
-        : language::translate(__CLASS__.':title_option_letter', 'USPS First Class Mail Letter');
+      $title = language::translate(__CLASS__.':title_option_flats', 'USPS First-Class Mail Flat');
 
-      if ($this->allows_parcels()) {
-        $line = strtr(language::translate(__CLASS__.':description_option', 'For orders under :max oz (total: :total oz)'), [
-          ':max' => self::format_oz($max_oz),
-          ':total' => self::format_oz($total_oz),
-        ]);
-      } else {
-        $line = strtr(language::translate(__CLASS__.':description_option_letter_only', 'Total weight: :total oz'), [
-          ':total' => self::format_oz($total_oz),
-        ]);
-      }
+      $line = strtr(language::translate(__CLASS__.':description_option_flats', 'First-Class flat: total :total oz (limit :max oz)'), [
+        ':max' => self::format_oz($effective_max_oz),
+        ':total' => self::format_oz($total_oz),
+      ]);
 
       $disclaimer = trim((string)($this->settings['disclaimer'] ?? 'By selecting this option, you acknowledge that First-Class Mail does not include tracking.'));
       $description = htmlspecialchars($line, ENT_QUOTES, 'UTF-8');
@@ -102,12 +104,24 @@
       return ($city !== '' || $postcode !== '' || $address1 !== '');
     }
 
-    public function get_max_weight_oz() {
-      $max_oz = isset($this->settings['max_weight_oz']) ? (float)$this->settings['max_weight_oz'] : 13.0;
-      if ($max_oz <= 0) $max_oz = 13.0;
-      // Never exceed the USPS First-Class hard limit.
-      if ($max_oz > 13.0) $max_oz = 13.0;
-      return $max_oz;
+    public const USPS_MAX_OZ = 13.0;
+    public const USPS_MAX_LENGTH_IN = 15.0;
+    public const USPS_MAX_HEIGHT_IN = 12.0;
+    public const USPS_MAX_THICKNESS_IN = 0.75;
+
+    public function get_weight_margin_oz() {
+      $margin = isset($this->settings['weight_margin_oz']) ? (float)$this->settings['weight_margin_oz'] : 1.0;
+      return max(0.0, min($margin, self::USPS_MAX_OZ));
+    }
+
+    public function get_size_margin_in() {
+      $margin = isset($this->settings['size_margin_in']) ? (float)$this->settings['size_margin_in'] : 0.25;
+      return max(0.0, $margin);
+    }
+
+    public function get_effective_max_weight_oz() {
+      $max = self::USPS_MAX_OZ - $this->get_weight_margin_oz();
+      return $max > 0 ? $max : 0.0;
     }
 
     public function get_first_oz_cost() {
@@ -125,37 +139,59 @@
       return $fee >= 0 ? $fee : 0.0;
     }
 
-    public function allows_letters() {
-      return !isset($this->settings['allow_letters']) || !empty($this->settings['allow_letters']);
-    }
-
-    public function allows_parcels() {
-      // Default on for backward-friendly behavior.
-      return !isset($this->settings['allow_parcels']) || !empty($this->settings['allow_parcels']);
+    public function allows_flats() {
+      return !isset($this->settings['allow_flats']) || !empty($this->settings['allow_flats']);
     }
 
     /**
-     * Determine which First-Class mail class applies for a given weight.
-     * - Letters: <= 3.5 oz
-     * - Parcels: > 3.5 oz and < 13 oz (USPS First-Class parcel threshold)
+     * Strict item-level dimension eligibility. USPS First-Class flats must be
+     * no more than 15 inches long, 12 inches high, and 3/4 inch thick. The
+     * configured size margin is subtracted from each limit to account for
+     * packaging (envelope, tape, label). Missing/invalid dimensions make the
+     * item ineligible.
      */
-    public function determine_mail_class($total_oz) {
-      if (!is_numeric($total_oz)) return null;
-      $total_oz = (float)$total_oz;
-      if ($total_oz <= 0) return null;
+    public function items_are_dimension_eligible($items) {
+      foreach ($items as $item) {
+        $dims = $this->get_item_dimensions_in($item);
+        if ($dims === null) return false;
 
-      $is_letter = $total_oz <= 3.5;
-      $is_parcel = $total_oz > 3.5;
+        $limit_length = self::USPS_MAX_LENGTH_IN - $this->get_size_margin_in();
+        $limit_height = self::USPS_MAX_HEIGHT_IN - $this->get_size_margin_in();
+        $limit_thickness = self::USPS_MAX_THICKNESS_IN - $this->get_size_margin_in();
 
-      if ($is_letter) {
-        return $this->allows_letters() ? 'letter' : null;
+        // Normalize so largest side is length, middle height, smallest thickness.
+        $sides = $dims;
+        rsort($sides);
+        if ($sides[0] > $limit_length || $sides[1] > $limit_height || $sides[2] > $limit_thickness) {
+          return false;
+        }
       }
+      return true;
+    }
 
-      if ($is_parcel) {
-        return $this->allows_parcels() ? 'parcel' : null;
+    /**
+     * Return item dimensions (x, y, z) in inches, or null if missing/invalid.
+     */
+    public function get_item_dimensions_in($item) {
+      if (!is_array($item)) return null;
+
+      $values = [];
+      foreach (['dim_x', 'dim_y', 'dim_z'] as $field) {
+        $value = isset($item[$field]) ? (float)$item[$field] : 0.0;
+        $class = isset($item['dim_class']) ? trim((string)$item['dim_class']) : '';
+        if ($value <= 0 || $class === '') return null;
+        $in = $this->convert_length_to_in($value, $class);
+        if ($in === null || $in <= 0) return null;
+        $values[] = (float)$in;
       }
+      return $values;
+    }
 
-      return null;
+    protected function convert_length_to_in($value, $class) {
+      if (!class_exists('length') || !method_exists('length', 'convert')) return null;
+      $converted = length::convert((float)$value, $class, 'in');
+      if ($converted === null || $converted === false || !is_numeric($converted)) return null;
+      return (float)$converted;
     }
 
     /**
@@ -277,11 +313,25 @@
           'function' => 'text()',
         ],
         [
-          'key' => 'max_weight_oz',
-          'default_value' => '13',
-          'title' => language::translate(__CLASS__.':title_max_weight_oz', 'Max Weight (oz)'),
-          'description' => language::translate(__CLASS__.':description_max_weight_oz', 'Maximum total order weight (ounces) allowed for this method. Set below 13 oz to provide a safe buffer for packaging material (box/envelope, tape, and label). Hard limit is 13 oz.'),
-          'function' => 'range(1,13,0.1)',
+          'key' => 'size_margin_in',
+          'default_value' => '0.25',
+          'title' => language::translate(__CLASS__.':title_size_margin_in', 'Size Margin (in)'),
+          'description' => language::translate(__CLASS__.':description_size_margin_in', 'Inches reserved for packaging/envelope/tape/label. Subtracted from the USPS First-Class flat limits (15 in long, 12 in high, 3/4 in thick). Default 0.25 in.'),
+          'function' => 'range(0,1,0.05)',
+        ],
+        [
+          'key' => 'weight_margin_oz',
+          'default_value' => '1',
+          'title' => language::translate(__CLASS__.':title_weight_margin_oz', 'Weight Margin (oz)'),
+          'description' => language::translate(__CLASS__.':description_weight_margin_oz', 'Ounces reserved for packaging weight (envelope, tape, label). Subtracted from the USPS First-Class hard limit of 13 oz. Default 1 oz (effective max 12 oz).'),
+          'function' => 'range(0,3,0.1)',
+        ],
+        [
+          'key' => 'allow_flats',
+          'default_value' => '1',
+          'title' => language::translate(__CLASS__.':title_allow_flats', 'Allow Flats'),
+          'description' => language::translate(__CLASS__.':description_allow_flats', 'Allow USPS First-Class Mail flats (letters/flats up to 3/4 inch thick). USPS discontinued First-Class Package Service in 2023.'),
+          'function' => 'toggle("y/n")',
         ],
         [
           'key' => 'disclaimer',
@@ -289,20 +339,6 @@
           'title' => language::translate(__CLASS__.':title_disclaimer', 'Disclaimer'),
           'description' => language::translate(__CLASS__.':description_disclaimer', 'Optional notice shown below the shipping option description.'),
           'function' => 'text()',
-        ],
-        [
-          'key' => 'allow_letters',
-          'default_value' => '1',
-          'title' => language::translate(__CLASS__.':title_allow_letters', 'Allow Letters'),
-          'description' => language::translate(__CLASS__.':description_allow_letters', 'Allow USPS First Class Mail letters (total weight up to 3.5 oz).'),
-          'function' => 'toggle("y/n")',
-        ],
-        [
-          'key' => 'allow_parcels',
-          'default_value' => '1',
-          'title' => language::translate(__CLASS__.':title_allow_parcels', 'Allow Parcels'),
-          'description' => language::translate(__CLASS__.':description_allow_parcels', 'Allow USPS First Class parcels (total weight over 3.5 oz and under 13 oz).'),
-          'function' => 'toggle("y/n")',
         ],
         [
           'key' => 'first_oz_cost',

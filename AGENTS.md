@@ -4,13 +4,14 @@ Guidance for coding agents working in this repository.
 
 ## Project overview
 
-This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that offers USPS First Class Mail only when an order's total weight is under a configurable limit (default 13 oz). Weight is read from LiteCart's built-in product weight (`weight` + `weight_class`) and converted to ounces.
+This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that offers USPS First-Class Mail only after a shipping address is entered and when the order is eligible by weight and dimensions. USPS ended First-Class Package Service in 2023, so this module offers **flats** only. Built-in product weight (`weight` + `weight_class`) is converted to ounces, and built-in dimensions (`dim_x/y/z` + `dim_class`) are converted to inches. The 13 oz USPS hard limit and the 15 x 12 x 0.75 in flat limits are reduced by configurable weight/size margins that leave room for packaging.
 
 ## Key files
 
 - `includes/modules/shipping/sm_usps_first_class.inc.php` — the shipping module (main logic).
-- `vmods/usps-first-class-admin-warning.xml` — vMod that warns admins about products missing the built-in weight.
-- `tests/` — small standalone PHP tests for the weight/eligibility logic (no LiteCart runtime required).
+- `vmods/usps-first-class-admin-warning.xml` — vMod that warns admins about products missing built-in weight or dimensions.
+- `vmods/usps-first-class-admin-range-field.xml` — vMod that adds `range(min,max,step)` support for slider settings.
+- `tests/` — small standalone PHP tests for the weight/dimension eligibility logic (no LiteCart runtime required).
 - `.github/workflows/nightly.yml` — nightly CI to validate the module.
 
 ## Conventions
@@ -19,7 +20,8 @@ This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that o
   - Shipping modules live in `includes/modules/shipping/` and are named `sm_*.inc.php`.
   - Class name must match filename.
   - Implement `__construct()`, `options($items, $subtotal, $tax, $currency_code, $customer)`, `settings()`, and `install()/uninstall()`.
-- Keep the module self-contained and defensive: if weight data is missing/invalid, do **not** offer the shipping option.
+- Keep the module self-contained and defensive: if weight or dimension data is missing/invalid, do **not** offer the shipping option.
+- Do not offer the option until a shipping address is present, and respect the `allow_flats` toggle.
 - Postage is ounce-based (not flat): first ounce + per-additional-ounce (fractions round up to the next ounce), plus optional handling fee.
 - Use `language::translate()` for user-facing strings.
 - Avoid hard-coding store-specific assumptions; make behavior configurable via module settings.
@@ -28,6 +30,7 @@ This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that o
 
 - Syntax check: `php -l includes/modules/shipping/sm_usps_first_class.inc.php`
 - Run tests: `php tests/run.php`
+- Smoke test: `php tests/smoke.php`
 
 ## Notes for changes
 

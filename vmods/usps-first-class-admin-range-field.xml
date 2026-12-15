@@ -3,7 +3,7 @@
   <name>USPS First Class - range() form function support</name>
   <version>1.0.0</version>
   <description>Adds range(min,max,step) support to form_draw_function() so module settings can use a slider.</description>
-  <author>litecart-postage</author>
+  <author>Chris Grimmett</author>
 
   <file name="includes/functions/func_form.inc.php">
     <operation method="before" type="multiline" onerror="warning">

@@ -23,17 +23,33 @@ assert_true(sm_usps_first_class::calculate_postage_cost(0, 0.82, 0.29) === null,
 $module = new sm_usps_first_class();
 $module->settings = [
   'status' => '1',
-  'max_weight_oz' => '13',
+  'size_margin_in' => '0.25',
+  'weight_margin_oz' => '1',
+  'allow_flats' => '1',
   'first_oz_cost' => '0.82',
   'additional_oz_cost' => '0.29',
   'handling_fee' => '0.10',
-  'allow_letters' => '1',
-  'allow_parcels' => '1',
   'tax_class_id' => '',
   'icon' => '',
   'geo_zone_id' => '',
   'disclaimer' => 'By selecting this option, you acknowledge that First-Class Mail does not include tracking.',
 ];
+
+// author/website shown in the admin module settings page
+assert_same('Chris Grimmett', $module->author, 'author is Chris Grimmett');
+assert_same('https://github.com/insanity54/litecart-postage', $module->website, 'website links to GitHub');
+assert_true(strpos($module->description, 'USPS rules') !== false, 'admin description includes USPS rules note');
+
+// margins replace the fixed max-weight setting
+assert_same_float(1.0, $module->get_weight_margin_oz(), 'default weight margin is 1 oz');
+assert_same_float(12.0, $module->get_effective_max_weight_oz(), 'effective max is 13 oz minus weight margin');
+assert_same_float(0.25, $module->get_size_margin_in(), 'default size margin is 0.25 in');
+$module->settings['weight_margin_oz'] = '0.5';
+assert_same_float(12.5, $module->get_effective_max_weight_oz(), 'weight margin is configurable');
+$module->settings['weight_margin_oz'] = '20';
+assert_same_float(13.0, $module->get_weight_margin_oz(), 'weight margin clamps to 13 oz');
+assert_same_float(0.0, $module->get_effective_max_weight_oz(), 'effective max cannot go below zero');
+$module->settings['weight_margin_oz'] = '1';
 
 // built-in weight resolution
 assert_same_float(4.0, $module->get_item_weight_oz(['weight' => 4.0, 'weight_class' => 'oz']), 'oz weight reads directly');
@@ -73,39 +89,39 @@ assert_true($module->has_shipping_address(['shipping_address' => ['country_code'
 assert_true($module->has_shipping_address(['shipping_address' => ['country_code' => 'US', 'postcode' => '97205']]) === true, 'postcode counts as entered address');
 assert_true($module->has_shipping_address(['shipping_address' => ['country_code' => 'US', 'city' => 'Portland']]) === true, 'city counts as entered address');
 
-// mail class selection
-assert_same('letter', $module->determine_mail_class(3.5), '3.5oz is a letter');
-assert_same('parcel', $module->determine_mail_class(3.6), 'over 3.5oz is a parcel');
-$module->settings['allow_parcels'] = '0';
-assert_true($module->determine_mail_class(4.0) === null, 'parcel disallowed hides parcel-weight order');
-$module->settings['allow_parcels'] = '1';
-$module->settings['allow_letters'] = '0';
-assert_true($module->determine_mail_class(2.0) === null, 'letter disallowed hides letter-weight order');
-$module->settings['allow_letters'] = '1';
-$module->settings['max_weight_oz'] = '12.5';
-assert_same_float(12.5, $module->get_max_weight_oz(), 'max weight is configurable');
-$module->settings['max_weight_oz'] = '20';
-assert_same_float(13.0, $module->get_max_weight_oz(), 'max weight clamps to 13oz hard limit');
+// dimensions are resolved in inches and missing/invalid data is rejected
+$item_dims = ['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.5, 'dim_class' => 'in'];
+assert_same_float(10.0, $module->get_item_dimensions_in($item_dims)[0], 'dim_x reads in inches');
+assert_same_float(10.0, $module->get_item_dimensions_in(['dim_x' => 25.4, 'dim_y' => 17.78, 'dim_z' => 1.27, 'dim_class' => 'cm'])[0], 'cm dimensions convert to inches');
+assert_true($module->get_item_dimensions_in(['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.5]) === null, 'missing dim class rejected');
+assert_true($module->get_item_dimensions_in(['dim_x' => 0, 'dim_y' => 7, 'dim_z' => 0.5, 'dim_class' => 'in']) === null, 'zero dimension rejected');
 
-// description/disclaimer behavior
-$module->settings['allow_parcels'] = '1';
+// strict First-Class flat size checks (margin subtracted from 15x12x0.75)
+assert_true($module->items_are_dimension_eligible([$item_dims]) === true, '10x7x0.5 in is eligible');
+assert_true($module->items_are_dimension_eligible([['dim_x' => 14.5, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === true, 'just under limits is eligible');
+assert_true($module->items_are_dimension_eligible([['dim_x' => 15, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === false, 'over 15 in long is ineligible');
+assert_true($module->items_are_dimension_eligible([['dim_x' => 13, 'dim_y' => 12, 'dim_z' => 0.5, 'dim_class' => 'in']]) === false, '12 in middle side is ineligible with margin');
+assert_true($module->items_are_dimension_eligible([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.75, 'dim_class' => 'in']]) === false, 'over 3/4 in thick is ineligible');
+assert_true($module->items_are_dimension_eligible([['dim_x' => 10, 'dim_y' => 7, 'dim_class' => 'in']]) === false, 'missing dimension is ineligible');
+assert_true($module->items_are_dimension_eligible([['product_id' => 999]]) === false, 'product without dimensions is ineligible');
+
+// options: only eligible weight + dimensions + address + flats toggle
+$address = ['shipping_address' => ['country_code' => 'US', 'postcode' => '97205']];
+$eligible_item = $item_dims + ['weight' => 4.0, 'weight_class' => 'oz', 'quantity' => 1];
+
 $module->settings['disclaimer'] = 'No tracking.';
-$opts = $module->options(
-  [['weight' => 4.0, 'weight_class' => 'oz', 'quantity' => 1]],
-  0, 0, 'USD',
-  ['shipping_address' => ['country_code' => 'US', 'postcode' => '97205']]
-);
-assert_true(is_array($opts) && isset($opts['options'][0]['description']), 'options returned');
-assert_true(strpos($opts['options'][0]['description'], 'For orders under 13 oz (total: 4 oz)') !== false, 'parcel-enabled description shows max');
+$opts = $module->options([$eligible_item], 0, 0, 'USD', $address);
+assert_true(is_array($opts) && isset($opts['options'][0]['description']), 'eligible order returns an option');
+assert_same('USPS First-Class Mail Flat', $opts['options'][0]['name'], 'option is labeled as a flat');
+assert_true(strpos($opts['options'][0]['description'], 'First-Class flat: total 4 oz (limit 12 oz)') !== false, 'description shows total and effective max');
 assert_true(strpos($opts['options'][0]['description'], 'No tracking.') !== false, 'disclaimer shown');
 
-$module->settings['allow_parcels'] = '0';
-$opts2 = $module->options(
-  [['weight' => 2.0, 'weight_class' => 'oz', 'quantity' => 1]],
-  0, 0, 'USD',
-  ['shipping_address' => ['country_code' => 'US', 'postcode' => '97205']]
-);
-assert_true(strpos($opts2['options'][0]['description'], 'For orders under') === false, 'letter-only mode hides misleading max text');
-assert_true(strpos($opts2['options'][0]['description'], 'Total weight: 2 oz') !== false, 'letter-only mode shows total weight');
+$no_dims_item = ['weight' => 4.0, 'weight_class' => 'oz', 'quantity' => 1];
+assert_true($module->options([$no_dims_item], 0, 0, 'USD', $address) === null, 'missing dimensions hide the option');
+assert_true($module->options([$eligible_item], 0, 0, 'USD', []) === null, 'missing address hides the option');
+
+$module->settings['allow_flats'] = '0';
+assert_true($module->options([$eligible_item], 0, 0, 'USD', $address) === null, 'flats disabled hides the option');
+$module->settings['allow_flats'] = '1';
 
 echo "OK\n";
