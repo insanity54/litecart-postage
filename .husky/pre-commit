@@ -1,0 +1,14 @@
+#!/bin/sh
+# Auto-bump the semver version (patch by default; BUMP=major|minor to override).
+# Skips when the staged diff already bumps $version manually.
+# Escape hatch: HUSKY_SKIP_VERSION_BUMP=1 git commit ...
+if [ "${HUSKY_SKIP_VERSION_BUMP:-}" = "1" ]; then
+  exit 0
+fi
+
+if git diff --cached -U0 -- includes/modules/shipping/sm_usps_first_class.inc.php | grep -qE '^\+.*public \$version'; then
+  echo "Version bump already staged; skipping auto-bump."
+  exit 0
+fi
+
+exec bash scripts/bump-version.sh

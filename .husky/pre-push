@@ -1,0 +1,3 @@
+#!/bin/sh
+# Create a GitHub release zip for the version at HEAD via gh, on every push.
+exec bash scripts/create-release.sh

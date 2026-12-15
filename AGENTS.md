@@ -27,6 +27,7 @@ This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that o
 - Use `language::translate()` for user-facing strings.
 - Refer to flats as “Large Envelope (flats)” (USPS terminology), not “Flat envelope”, in user-facing text and docs. Internal setting keys/method names use `flat` for compatibility and do not need renaming.
 - Avoid hard-coding store-specific assumptions; make behavior configurable via module settings.
+- Husky hooks (installed by `npm install`): pre-commit auto-bumps the semver version (module `$version` + `package.json`; `BUMP=major|minor` overrides, `HUSKY_SKIP_VERSION_BUMP=1` opts out — the hook skips if a bump is already staged). Pre-push creates a GitHub release zip via `gh` (`scripts/create-release.sh`). Do not bump versions by hand unless overriding.
 
 ## Local checks
 
