@@ -52,5 +52,5 @@ php tests/run.php
 
 ## Notes
 
-- Uses LiteCart’s built-in product weight (not a custom attribute).
+- Uses LiteCart’s built-in product weight.
 - Confirm current USPS First-Class rules/rates for your use case; defaults are configurable.
