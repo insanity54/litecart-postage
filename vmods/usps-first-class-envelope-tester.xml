@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vmod>
+  <name>USPS First Class - envelope tester and presets</name>
+  <version>1.0.0</version>
+  <description>Adds an envelope preset picker and a live eligibility tester to the USPS First Class Mail module settings page.</description>
+  <author>Chris Grimmett</author>
+
+  <file name="admin/modules.app/edit_module.inc.php">
+    <operation method="after" type="multiline" onerror="warning">
+      <find><![CDATA[
+    <?php echo functions::form_draw_form_end(); ?>
+      ]]></find>
+      <insert><![CDATA[
+    <?php if (isset($module_id) && $module_id === 'sm_usps_first_class') { ?>
+    <div id="usps-envelope-tester" style="margin-top: 20px; border: 1px solid #ddd; border-radius: 6px; padding: 15px; background: #fff;">
+      <h3 style="margin-top: 0;">USPS Envelope Tester</h3>
+      <p>Presets fill in your envelope fields above. Then enter an item's size and weight to see how it would mail, with your current settings.</p>
+      <div style="margin-bottom: 8px;">
+        <strong>Letter envelope presets:</strong>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="letter" data-length="9.5" data-height="4.125" data-thickness="0.25" data-weight="0.15">#10 envelope (9.5 × 4.125 in)</button>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="letter" data-length="9" data-height="6" data-thickness="0.25" data-weight="0.3">6×9 in mailer</button>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="letter" data-length="11.5" data-height="6.125" data-thickness="0.25" data-weight="0.5">USPS letter maximum (reset)</button>
+      </div>
+      <div style="margin-bottom: 12px;">
+        <strong>Flat envelope presets:</strong>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="12" data-height="9" data-thickness="0.75" data-weight="0.6">9×12 in flat envelope</button>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="12" data-height="8.5" data-thickness="0.75" data-weight="1">Bubble mailer 8.5×12 in</button>
+        <button type="button" class="btn btn-default btn-sm" data-usps-preset="flat" data-length="15" data-height="12" data-thickness="0.75" data-weight="1">USPS flat maximum (reset)</button>
+      </div>
+      <div class="form-group">
+        <label for="usps-test-length">Test item length (in)</label>
+        <input type="number" step="any" min="0" class="form-control" id="usps-test-length" value="4" style="max-width: 180px;">
+      </div>
+      <div class="form-group">
+        <label for="usps-test-height">Test item height (in)</label>
+        <input type="number" step="any" min="0" class="form-control" id="usps-test-height" value="3" style="max-width: 180px;">
+      </div>
+      <div class="form-group">
+        <label for="usps-test-thickness">Test item thickness (in)</label>
+        <input type="number" step="any" min="0" class="form-control" id="usps-test-thickness" value="0.05" style="max-width: 180px;">
+      </div>
+      <div class="form-group">
+        <label for="usps-test-weight">Test item weight (oz)</label>
+        <input type="number" step="any" min="0" class="form-control" id="usps-test-weight" value="0.5" style="max-width: 180px;">
+      </div>
+      <div id="usps-test-result" style="font-weight: bold; padding: 10px; border-radius: 4px; background: #f5f5f5;"></div>
+    </div>
+    <script>
+    (function() {
+      var LIMITS = {
+        letter: {dims: [11.5, 6.125, 0.25], maxOz: 3.5},
+        flat: {dims: [15, 12, 0.75], maxOz: 13}
+      };
+      function field(name) {
+        var el = document.querySelector('input[name="settings[' + name + ']"]');
+        return el ? parseFloat(el.value) : NaN;
+      }
+      function setField(name, value) {
+        var el = document.querySelector('input[name="settings[' + name + ']"]');
+        if (el) el.value = value;
+      }
+      function sortDesc(a) { return a.slice().sort(function(x, y) { return y - x; }); }
+      function fits(sides, env) { return sides[0] <= env[0] && sides[1] <= env[1] && sides[2] <= env[2]; }
+      function envelope(cat) {
+        return sortDesc([
+          field(cat + '_envelope_length_in'),
+          field(cat + '_envelope_height_in'),
+          field(cat + '_envelope_thickness_in')
+        ]);
+      }
+      function fmt(n) { return (Math.round(n * 100) / 100).toString(); }
+      function update() {
+        var out = document.getElementById('usps-test-result');
+        if (!out) return;
+        var L = parseFloat(document.getElementById('usps-test-length').value);
+        var H = parseFloat(document.getElementById('usps-test-height').value);
+        var T = parseFloat(document.getElementById('usps-test-thickness').value);
+        var W = parseFloat(document.getElementById('usps-test-weight').value);
+        if (!(L > 0) || !(H > 0) || !(T > 0) || !(W > 0)) {
+          out.textContent = 'Enter the item length, height, thickness and weight (all greater than 0).';
+          out.style.background = '#f5f5f5';
+          return;
+        }
+        var sides = sortDesc([L, H, T]);
+        var letterEnv = envelope('letter');
+        var flatEnv = envelope('flat');
+        var letterEnvW = field('letter_envelope_weight_oz');
+        var flatEnvW = field('flat_envelope_weight_oz');
+        var envDims = letterEnv.concat(flatEnv);
+        var envInvalid = false;
+        for (var i = 0; i < envDims.length; i++) { if (!(envDims[i] > 0)) envInvalid = true; }
+        if (envInvalid || isNaN(letterEnvW) || isNaN(flatEnvW)) {
+          out.textContent = '✕ Check your envelope fields above — every envelope dimension needs a number greater than 0.';
+          out.style.background = '#fdecea';
+          return;
+        }
+        var firstOz = field('first_oz_cost');
+        var addOz = field('additional_oz_cost');
+        if (isNaN(firstOz)) firstOz = 0.82;
+        if (isNaN(addOz)) addOz = 0.29;
+        function price(totalOz) {
+          var billed = Math.max(1, Math.ceil(totalOz - 0.0000001));
+          return firstOz + Math.max(0, billed - 1) * addOz;
+        }
+        function verdict(cat, envW) {
+          var total = W + envW;
+          if (!(total < LIMITS[cat].maxOz) || !(total > 0)) return null;
+          return {cat: cat, total: total, cost: price(total)};
+        }
+        var result = null;
+        var reason = '';
+        var letterFits = letterEnv[0] <= LIMITS.letter.dims[0] && letterEnv[1] <= LIMITS.letter.dims[1] && letterEnv[2] <= LIMITS.letter.dims[2] && fits(sides, letterEnv);
+        var flatFits = flatEnv[0] <= LIMITS.flat.dims[0] && flatEnv[1] <= LIMITS.flat.dims[1] && flatEnv[2] <= LIMITS.flat.dims[2] && fits(sides, flatEnv);
+        if (letterFits) {
+          result = verdict('letter', letterEnvW);
+          if (!result) reason = 'It fits your letter envelope, but item + envelope is ' + fmt(W + letterEnvW) + ' oz — not under the 3.5 oz letter limit.';
+        } else if (flatFits) {
+          result = verdict('flat', flatEnvW);
+          if (!result) reason = 'It fits your flat envelope, but item + envelope is ' + fmt(W + flatEnvW) + ' oz — not under the 13 oz flat limit.';
+        } else if (letterEnv[0] > LIMITS.letter.dims[0] || letterEnv[1] > LIMITS.letter.dims[1] || letterEnv[2] > LIMITS.letter.dims[2]) {
+          reason = 'Your letter envelope is larger than the USPS letter maxima (11.5 × 6.125 × 0.25 in), so it can never mail as a letter — and the item does not fit your flat envelope.';
+        } else {
+          reason = 'It does not fit either envelope as configured — compare the item size with your envelope sizes above.';
+        }
+        if (result) {
+          out.textContent = '→ USPS First-Class ' + (result.cat === 'letter' ? 'Letter' : 'Flat') + ' — total ' + fmt(result.total) + ' oz, postage $' + result.cost.toFixed(2);
+          out.style.background = '#e8f5e9';
+        } else {
+          out.textContent = '✕ Not eligible: ' + reason;
+          out.style.background = '#fdecea';
+        }
+      }
+      var watched = [
+        'letter_envelope_length_in', 'letter_envelope_height_in', 'letter_envelope_thickness_in', 'letter_envelope_weight_oz',
+        'flat_envelope_length_in', 'flat_envelope_height_in', 'flat_envelope_thickness_in', 'flat_envelope_weight_oz',
+        'first_oz_cost', 'additional_oz_cost'
+      ];
+      watched.forEach(function(name) {
+        var el = document.querySelector('input[name="settings[' + name + ']"]');
+        if (el) el.addEventListener('input', update);
+      });
+      ['usps-test-length', 'usps-test-height', 'usps-test-thickness', 'usps-test-weight'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', update);
+      });
+      document.querySelectorAll('[data-usps-preset]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var cat = btn.getAttribute('data-usps-preset');
+          setField(cat + '_envelope_length_in', btn.getAttribute('data-length'));
+          setField(cat + '_envelope_height_in', btn.getAttribute('data-height'));
+          setField(cat + '_envelope_thickness_in', btn.getAttribute('data-thickness'));
+          setField(cat + '_envelope_weight_oz', btn.getAttribute('data-weight'));
+          update();
+        });
+      });
+      update();
+    })();
+    </script>
+    <?php } ?>
+      ]]></insert>
+    </operation>
+  </file>
+</vmod>

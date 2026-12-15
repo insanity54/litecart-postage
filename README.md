@@ -7,8 +7,8 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 - Adds a shipping option for **USPS First-Class Mail Letters** and **Flats** (not to be confused with First-Class Package Service, discontinued in 2023 — there are no parcels).
 - Only appears after the customer has entered a shipping address (country + city/postcode/address), and only if the matching category (**Allow Letters** / **Allow Flats**) is enabled.
 - Uses LiteCart’s built-in product **Weight + Weight Class** and **Dimensions (x/y/z) + Length Class** on every cart item, converted to ounces/inches.
-- Size determines the category, then weight must qualify for it (**product weight + the category's packaging weight margin** must be under its limit: 3.5 oz for letters, 13 oz for flats). Missing/invalid/unconvertible weight or dimensions hides the option.
-- Size rules (each category adds its own size margin to each side for its check): letters fit within 11½ × 6⅛ × ¼ in (after the letter size margin); flats exceed at least one letter limit but fit within 15 × 12 × ¾ in (after the flats size margin). Rigid, lumpy, or oversize pieces are packages, not First-Class Mail — rigidity/uniformity can't be detected automatically; the admin note in the module settings explains this.
+- You configure the actual envelopes you mail in: a **letter envelope** and a **flat envelope** (outer dimensions + empty weight). An item is eligible when it fits inside its category's envelope, the envelope itself is within USPS limits, and **product weight + envelope weight** is under the category limit (3.5 oz letters, 13 oz flats). Defaults are the USPS maxima, so an unconfigured module accepts anything physically mailable. Missing/invalid/unconvertible weight or dimensions hides the option.
+- Size rules: letters mail in the letter envelope (≤ 11½ × 6⅛ × ¼ in); items that only fit the flat envelope (≤ 15 × 12 × ¾ in) mail as flats. Rigid, lumpy, or oversize pieces are packages, not First-Class Mail — rigidity/uniformity can't be detected automatically; the admin note in the module settings explains this.
 - Postage is calculated by billed whole ounces (fractions round up): `first_oz_cost + (additional_oz * additional_oz_cost) + handling_fee`.
 - Option description shows total weight/effective limit plus a configurable disclaimer.
 
@@ -18,17 +18,21 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
    `public_html/includes/modules/shipping/`
 2. (Recommended) Copy `vmods/usps-first-class-admin-warning.xml` to `public_html/vmods/`.
    - Warns on product edit when built-in weight or dimensions are missing.
-3. (Optional) Copy `vmods/usps-first-class-admin-range-field.xml` to `public_html/vmods/`.
+3. (Recommended) Copy `vmods/usps-first-class-envelope-tester.xml` to `public_html/vmods/`.
+   - Adds envelope presets and a live eligibility tester to the module settings page.
+4. (Optional) Copy `vmods/usps-first-class-admin-range-field.xml` to `public_html/vmods/`.
    - Adds `range()` form-field support in case you use slider-style fields.
-4. (Optional) Copy `assets/forever-stamp.jpg` to `public_html/images/forever-stamp.jpg` (default icon).
-5. In Admin: **Modules > Shipping Modules** > install/enable **USPS First Class Mail**.
+5. (Optional) Copy `assets/forever-stamp.jpg` to `public_html/images/forever-stamp.jpg` (default icon).
+6. In Admin: **Modules > Shipping Modules** > install/enable **USPS First Class Mail**.
+
+> Upgrading from older margin-based settings? Enter your real envelope dimensions/weights instead — older saved margin values still work as fallbacks (envelope = USPS limit − margin), but new installs default to the USPS maxima.
 
 ## Settings
 
-- **Letter Packaging Weight Margin (oz)** (number, default `0.5`): ounces reserved for letter packaging weight. Added to the order's product weight before checking the USPS 3.5 oz letter limit (default effective cutoff 3 oz).
-- **Letter Size Margin (in)** (number, default `0`): inches reserved for letter packaging size. Added to each item's dimensions before checking the letter limits (11½ × 6⅛ × ¼ in). Note: a letter must stay within ¼″ thick after this margin, so use a small margin for letter mailers.
-- **Flats Packaging Weight Margin (oz)** (number, default `1`): ounces reserved for flats packaging weight. Added to the order's product weight before checking the USPS 13 oz flat limit (default effective cutoff 12 oz).
-- **Flats Size Margin (in)** (number, default `0.25`): inches reserved for flats packaging size. Added to each item's dimensions before checking the flat limits (15 × 12 × ¾ in).
+- **Letter Envelope Length / Height / Thickness (in)** (numbers, defaults `11.5` / `6.125` / `0.25` — the USPS letter maxima): outer dimensions of your letter envelope; thickness is the thickest contents it can hold. Items must fit inside, and the envelope must stay within USPS letter limits to mail as a letter.
+- **Letter Envelope Weight (oz)** (number, default `0.5`): empty weight of your letter envelope. Added to product weight before checking the USPS 3.5 oz letter limit (default effective cutoff 3 oz).
+- **Flat Envelope Length / Height / Thickness (in)** (numbers, defaults `15` / `12` / `0.75` — the USPS flat maxima): same idea for your flat envelope.
+- **Flat Envelope Weight (oz)** (number, default `1`): empty weight of your flat envelope (default effective cutoff 12 oz of the 13 oz limit).
 - **Allow Letters**: enable/disable First-Class letters (up to 11½ × 6⅛ × ¼ in, 3.5 oz).
 - **Allow Flats**: enable/disable First-Class flats (exceed a letter limit, up to 15 × 12 × ¾ in, 13 oz).
 - **First Ounce Cost**: default `0.82`.
@@ -38,7 +42,7 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 - **Icon**: image path (default `images/forever-stamp.jpg`).
 - **Geo Zone / Tax Class / Priority / Status**: standard LiteCart shipping module options.
 
-The module settings page also shows an admin-only note with the USPS First-Class letter/flat rules (size limits per category, no rigid items, uniform thickness).
+The module settings page also shows an admin-only note with the USPS First-Class letter/flat rules (size limits per category, no rigid items, uniform thickness). With the envelope-tester vMod installed, the settings page additionally offers one-click envelope presets (#10, 6×9 mailer, 9×12 flat, bubble mailer) and a live tester that shows how a sample item would mail with your current settings.
 
 ## Product setup
 

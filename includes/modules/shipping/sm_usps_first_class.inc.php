@@ -11,13 +11,13 @@
 
     public function __construct() {
       $this->name = language::translate(__CLASS__.':title', 'USPS First Class Mail');
-      $this->description = language::translate(__CLASS__.':description', 'Offers USPS First-Class Mail letters and flats for eligible orders (not to be confused with First-Class Package Service, discontinued in 2023).') . '<br><br>'
+      $this->description = language::translate(__CLASS__.':description', 'Offers USPS First-Class Mail letters and flats for eligible orders') . '<br><br>'
         . '<strong>'. language::translate(__CLASS__.':title_usps_rules', 'USPS rules (admin note)') .'</strong><br>'
         . language::translate(__CLASS__.':text_usps_rules_intro', 'Size determines whether a piece is a letter or a flat; weight then determines whether it qualifies for that category:') . '<br>'
         . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_letter', 'Letters: up to 11-1/2" long, 6-1/8" high, 1/4" thick, and 3.5 oz.') .'<br>'
         . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_flat', 'Flats: exceed at least one letter limit, but no more than 15" long, 12" high, or 3/4" thick, up to 13 oz; must be flexible (not rigid) and uniformly thick.') .'<br>'
         . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_package', 'Rigid, lumpy, or oversize pieces are treated as packages, not First-Class Mail.') .'<br><br>'
-        . language::translate(__CLASS__.':text_usps_rules_note', 'This module enforces weight and dimensions using product dimensions (with your packaging margins added). It cannot detect rigidity or uneven thickness, so confirm those manually.');
+        . language::translate(__CLASS__.':text_usps_rules_note', 'This module checks that each item fits in your letter or flat envelope, and that the envelope itself meets USPS limits. It cannot detect rigidity or uneven thickness, so confirm those manually.');
     }
 
     public function options($items, $subtotal, $tax, $currency_code, $customer) {
@@ -40,30 +40,30 @@
       // Missing/invalid weight => do not offer.
       if ($total_oz === null) return;
 
-      // USPS category is determined by size (margins added first):
-      // letter-sized pieces are letters; larger pieces within flat limits
-      // are flats. Missing dims or exceeding flat limits => ineligible.
+      // USPS category is determined by which envelope the items fit in:
+      // letter-envelope pieces are letters; flat-envelope-only pieces are
+      // flats. Missing dims or no fitting envelope => ineligible.
       $mail_class = $this->classify_mailpiece($items);
       if ($mail_class === null) return;
 
       if ($mail_class === 'letter') {
         if (!$this->allows_letters()) return;
         $weight_limit_oz = self::USPS_LETTER_MAX_OZ;
-        $weight_margin_oz = $this->get_letter_weight_margin_oz();
+        $envelope_weight_oz = $this->get_letter_envelope_weight_oz();
       } else {
         if (!$this->allows_flats()) return;
         $weight_limit_oz = self::USPS_MAX_OZ;
-        $weight_margin_oz = $this->get_flat_weight_margin_oz();
+        $envelope_weight_oz = $this->get_flat_envelope_weight_oz();
       }
 
-      // Packaging weight is added to the product weight before comparing
+      // Envelope weight is added to the product weight before comparing
       // against the category's USPS weight limit.
-      if (!$this->is_eligible_total($total_oz + $weight_margin_oz, $weight_limit_oz)) return;
+      if (!$this->is_eligible_total($total_oz + $envelope_weight_oz, $weight_limit_oz)) return;
 
       $cost = $this->calculate_shipping_cost($total_oz);
       if ($cost === null) return;
 
-      $effective_max_oz = max(0.0, $weight_limit_oz - $weight_margin_oz);
+      $effective_max_oz = max(0.0, $weight_limit_oz - $envelope_weight_oz);
 
       if ($mail_class === 'letter') {
         $title = language::translate(__CLASS__.':title_option_letter', 'USPS First-Class Mail Letter');
@@ -137,59 +137,102 @@
     public const USPS_LETTER_MAX_HEIGHT_IN = 6.125;
     public const USPS_LETTER_MAX_THICKNESS_IN = 0.25;
 
-    public function get_letter_weight_margin_oz() {
-      return $this->get_category_weight_margin_oz('letter_weight_margin_oz', 0.5);
+    /**
+     * Envelope dimensions in inches, sorted largest → smallest
+     * ([length, height, thickness]). Defaults are the USPS category
+     * maxima, so an unconfigured module accepts anything physically
+     * mailable in that category.
+     */
+    public function get_letter_envelope_in() {
+      return $this->resolve_envelope_in('letter', [
+        self::USPS_LETTER_MAX_LENGTH_IN,
+        self::USPS_LETTER_MAX_HEIGHT_IN,
+        self::USPS_LETTER_MAX_THICKNESS_IN,
+      ]);
     }
 
-    public function get_flat_weight_margin_oz() {
-      return $this->get_category_weight_margin_oz('flat_weight_margin_oz', 1.0);
+    public function get_flat_envelope_in() {
+      return $this->resolve_envelope_in('flat', [
+        self::USPS_MAX_LENGTH_IN,
+        self::USPS_MAX_HEIGHT_IN,
+        self::USPS_MAX_THICKNESS_IN,
+      ]);
     }
 
     /**
-     * Resolve a category weight margin in ounces. Values may be entered as
-     * fractions ('1/2') or decimals ('0.5'). Falls back to the legacy single
-     * 'weight_margin_oz' setting, then to the given default.
+     * Resolve an envelope's dimensions. Falls back to deriving the
+     * envelope from legacy size-margin settings (USPS limit minus
+     * margin) when envelope keys are absent, then to the USPS maxima.
      */
-    protected function get_category_weight_margin_oz($key, $default) {
-      foreach ([$key, 'weight_margin_oz'] as $setting_key) {
-        if (isset($this->settings[$setting_key])) {
-          $margin = self::parse_oz_value($this->settings[$setting_key]);
-          if ($margin !== null) {
-            return max(0.0, min($margin, self::USPS_MAX_OZ));
+    protected function resolve_envelope_in($category, $usps_limits) {
+      $keys = [
+        $category . '_envelope_length_in',
+        $category . '_envelope_height_in',
+        $category . '_envelope_thickness_in',
+      ];
+
+      $values = [];
+      foreach ($keys as $key) {
+        if (!isset($this->settings[$key]) || !is_numeric($this->settings[$key]) || (float)$this->settings[$key] <= 0) {
+          $values = null;
+          break;
+        }
+        $values[] = (float)$this->settings[$key];
+      }
+
+      if ($values === null) {
+        $margin = null;
+        foreach ([$category . '_size_margin_in', 'size_margin_in'] as $margin_key) {
+          if (isset($this->settings[$margin_key]) && is_numeric($this->settings[$margin_key])) {
+            $margin = max(0.0, (float)$this->settings[$margin_key]);
+            break;
+          }
+        }
+        $values = ($margin !== null)
+          ? [
+              max(0.0, $usps_limits[0] - $margin),
+              max(0.0, $usps_limits[1] - $margin),
+              max(0.0, $usps_limits[2] - $margin),
+            ]
+          : $usps_limits;
+      }
+
+      rsort($values);
+      return $values;
+    }
+
+    public function get_letter_envelope_weight_oz() {
+      return $this->resolve_envelope_weight_oz('letter', 0.5);
+    }
+
+    public function get_flat_envelope_weight_oz() {
+      return $this->resolve_envelope_weight_oz('flat', 1.0);
+    }
+
+    /**
+     * Resolve an envelope's empty weight in ounces. Falls back to the
+     * legacy weight-margin settings (which reserve the same ounces for
+     * packaging), then to the given default.
+     */
+    protected function resolve_envelope_weight_oz($category, $default) {
+      foreach ([$category . '_envelope_weight_oz', $category . '_weight_margin_oz', 'weight_margin_oz'] as $key) {
+        if (isset($this->settings[$key])) {
+          $weight = self::parse_oz_value($this->settings[$key]);
+          if ($weight !== null) {
+            return max(0.0, min($weight, self::USPS_MAX_OZ));
           }
         }
       }
       return $default;
     }
 
-    public function get_letter_size_margin_in() {
-      return $this->get_category_size_margin_in('letter_size_margin_in', 0.0);
-    }
-
-    public function get_flat_size_margin_in() {
-      return $this->get_category_size_margin_in('flat_size_margin_in', 0.25);
-    }
-
-    /**
-     * Resolve a category size margin in inches. Falls back to the legacy
-     * single 'size_margin_in' setting, then to the given default.
-     */
-    protected function get_category_size_margin_in($key, $default) {
-      foreach ([$key, 'size_margin_in'] as $setting_key) {
-        if (isset($this->settings[$setting_key]) && is_numeric($this->settings[$setting_key])) {
-          return max(0.0, (float)$this->settings[$setting_key]);
-        }
-      }
-      return $default;
-    }
-
     public function get_effective_max_weight_oz() {
-      $max = self::USPS_MAX_OZ - $this->get_flat_weight_margin_oz();
+      $max = self::USPS_MAX_OZ - $this->get_flat_envelope_weight_oz();
       return $max > 0 ? $max : 0.0;
     }
 
     public function get_effective_letter_max_weight_oz() {
-      $max = self::USPS_LETTER_MAX_OZ - $this->get_letter_weight_margin_oz();
+      $max = self::USPS_LETTER_MAX_OZ - $this->get_letter_envelope_weight_oz();
       return $max > 0 ? $max : 0.0;
     }
 
@@ -217,23 +260,32 @@
     }
 
     /**
-     * Classify the mailpiece as 'letter' or 'flat' from item dimensions.
+     * Classify the mailpiece as 'letter' or 'flat' using the configured
+     * envelopes.
      *
-     * USPS determines the category by size: a piece within letter limits
-     * (11-1/2 x 6-1/8 x 1/4 in) is a letter; a piece exceeding at least one
-     * letter limit but within flat limits (15 x 12 x 3/4 in) is a flat; a
-     * piece exceeding flat limits would be a package (ineligible here).
-     *
-     * Each category's size margin is added to the item dimensions for its
-     * own check, since a piece mailed as a letter gets letter packaging
-     * and a piece mailed as a flat gets flat packaging. Items are checked
-     * individually; if any item is flat-sized, the mailpiece is a flat.
-     * Missing/invalid dimensions make the mailpiece ineligible (null).
-     * Weight eligibility is checked separately against the category limit.
+     * The item must fit inside the envelope, and the envelope as mailed
+     * must itself satisfy USPS limits: a piece in the letter envelope is
+     * a letter (<= 11-1/2 x 6-1/8 x 1/4 in); a piece that only fits the
+     * flat envelope, but within flat limits (15 x 12 x 3/4 in), is a
+     * flat; anything else would be a package (ineligible here). Items
+     * are checked individually; if any item needs the flat envelope,
+     * the mailpiece is a flat. Missing/invalid dimensions make the
+     * mailpiece ineligible (null). Weight eligibility is checked
+     * separately against the category limit, using the envelope weight.
      */
     public function classify_mailpiece($items) {
-      $letter_margin_in = $this->get_letter_size_margin_in();
-      $flat_margin_in = $this->get_flat_size_margin_in();
+      $letter_envelope = $this->get_letter_envelope_in();
+      $flat_envelope = $this->get_flat_envelope_in();
+
+      // The mailed piece is the envelope itself, so the envelope must
+      // stay within the USPS limits of its category to count as such.
+      $letter_envelope_ok = $letter_envelope[0] <= self::USPS_LETTER_MAX_LENGTH_IN
+        && $letter_envelope[1] <= self::USPS_LETTER_MAX_HEIGHT_IN
+        && $letter_envelope[2] <= self::USPS_LETTER_MAX_THICKNESS_IN;
+      $flat_envelope_ok = $flat_envelope[0] <= self::USPS_MAX_LENGTH_IN
+        && $flat_envelope[1] <= self::USPS_MAX_HEIGHT_IN
+        && $flat_envelope[2] <= self::USPS_MAX_THICKNESS_IN;
+
       $mail_class = 'letter';
 
       foreach ($items as $item) {
@@ -244,24 +296,28 @@
         $sides = $dims;
         rsort($sides);
 
-        // Letter check: item plus letter packaging margin within letter limits.
-        $is_letter = ($sides[0] + $letter_margin_in <= self::USPS_LETTER_MAX_LENGTH_IN)
-          && ($sides[1] + $letter_margin_in <= self::USPS_LETTER_MAX_HEIGHT_IN)
-          && ($sides[2] + $letter_margin_in <= self::USPS_LETTER_MAX_THICKNESS_IN);
-
-        if ($is_letter) continue;
-
-        // Flat check: item plus flat packaging margin within flat limits.
-        if ($sides[0] + $flat_margin_in > self::USPS_MAX_LENGTH_IN
-          || $sides[1] + $flat_margin_in > self::USPS_MAX_HEIGHT_IN
-          || $sides[2] + $flat_margin_in > self::USPS_MAX_THICKNESS_IN) {
-          return null;
+        if ($letter_envelope_ok && self::fits_in_envelope($sides, $letter_envelope)) {
+          continue;
         }
 
-        $mail_class = 'flat';
+        if ($flat_envelope_ok && self::fits_in_envelope($sides, $flat_envelope)) {
+          $mail_class = 'flat';
+          continue;
+        }
+
+        return null;
       }
 
       return $mail_class;
+    }
+
+    /**
+     * True when sorted item sides fit within sorted envelope sides.
+     */
+    public static function fits_in_envelope($sides, $envelope) {
+      return $sides[0] <= $envelope[0]
+        && $sides[1] <= $envelope[1]
+        && $sides[2] <= $envelope[2];
     }
 
     /**
@@ -413,43 +469,6 @@
       return null;
     }
 
-    /**
-     * Format an ounce value (in eighths) as a fraction string,
-     * e.g. 0 -> '0', 0.5 -> '1/2', 1.5 -> '1 1/2'.
-     */
-    public static function format_fraction_oz($value) {
-      if (!is_numeric($value)) return '0';
-
-      $value = (float)$value;
-      $whole = (int)floor($value);
-      $eighths = (int)round(($value - $whole) * 8);
-      if ($eighths === 8) { $whole++; $eighths = 0; }
-      if ($eighths === 0) return (string)$whole;
-
-      $divisor = self::gcd($eighths, 8);
-      $numerator = intdiv($eighths, $divisor);
-      $denominator = intdiv(8, $divisor);
-
-      return ($whole > 0 ? $whole . ' ' : '') . $numerator . '/' . $denominator;
-    }
-
-    private static function gcd($a, $b) {
-      while ($b) { list($a, $b) = [$b, $a % $b]; }
-      return $a;
-    }
-
-    /**
-     * Build a quoted, comma-separated fraction option list (in eighths)
-     * for a LiteCart select() setting function string.
-     */
-    private static function fraction_select_options($eighths_list) {
-      $labels = [];
-      foreach ($eighths_list as $eighths) {
-        $labels[] = '"' . self::format_fraction_oz($eighths / 8) . '"';
-      }
-      return implode(',', $labels);
-    }
-
     public function settings() {
       return [
         [
@@ -467,31 +486,59 @@
           'function' => 'text()',
         ],
         [
-          'key' => 'letter_weight_margin_oz',
-          'default_value' => '0.5',
-          'title' => language::translate(__CLASS__.':title_letter_weight_margin_oz', 'Letter Packaging Weight Margin (oz)'),
-          'description' => language::translate(__CLASS__.':description_letter_weight_margin_oz', 'Ounces reserved for letter packaging weight'),
+          'key' => 'letter_envelope_length_in',
+          'default_value' => '11.5',
+          'title' => language::translate(__CLASS__.':title_letter_envelope_length_in', 'Letter Envelope Length (in)'),
+          'description' => language::translate(__CLASS__.':description_letter_envelope_length_in', 'Outer length of your letter envelope'),
           'function' => 'decimal()',
         ],
         [
-          'key' => 'letter_size_margin_in',
-          'default_value' => '0',
-          'title' => language::translate(__CLASS__.':title_letter_size_margin_in', 'Letter Size Margin (in)'),
-          'description' => language::translate(__CLASS__.':description_letter_size_margin_in', 'Inches reserved for letter packaging size'),
+          'key' => 'letter_envelope_height_in',
+          'default_value' => '6.125',
+          'title' => language::translate(__CLASS__.':title_letter_envelope_height_in', 'Letter Envelope Height (in)'),
+          'description' => language::translate(__CLASS__.':description_letter_envelope_height_in', 'Outer height of your letter envelope'),
           'function' => 'decimal()',
         ],
         [
-          'key' => 'flat_weight_margin_oz',
-          'default_value' => '1',
-          'title' => language::translate(__CLASS__.':title_flat_weight_margin_oz', 'Flats Packaging Weight Margin (oz)'),
-          'description' => language::translate(__CLASS__.':description_flat_weight_margin_oz', 'Ounces reserved for flats packaging weight'),
-          'function' => 'decimal()',
-        ],
-        [
-          'key' => 'flat_size_margin_in',
+          'key' => 'letter_envelope_thickness_in',
           'default_value' => '0.25',
-          'title' => language::translate(__CLASS__.':title_flat_size_margin_in', 'Flats Size Margin (in)'),
-          'description' => language::translate(__CLASS__.':description_flat_size_margin_in', 'Inches reserved for flats packaging size'),
+          'title' => language::translate(__CLASS__.':title_letter_envelope_thickness_in', 'Letter Envelope Thickness (in)'),
+          'description' => language::translate(__CLASS__.':description_letter_envelope_thickness_in', 'Thickest contents your letter envelope can hold'),
+          'function' => 'decimal()',
+        ],
+        [
+          'key' => 'letter_envelope_weight_oz',
+          'default_value' => '0.5',
+          'title' => language::translate(__CLASS__.':title_letter_envelope_weight_oz', 'Letter Envelope Weight (oz)'),
+          'description' => language::translate(__CLASS__.':description_letter_envelope_weight_oz', 'Empty weight of your letter envelope'),
+          'function' => 'decimal()',
+        ],
+        [
+          'key' => 'flat_envelope_length_in',
+          'default_value' => '15',
+          'title' => language::translate(__CLASS__.':title_flat_envelope_length_in', 'Flat Envelope Length (in)'),
+          'description' => language::translate(__CLASS__.':description_flat_envelope_length_in', 'Outer length of your flat envelope'),
+          'function' => 'decimal()',
+        ],
+        [
+          'key' => 'flat_envelope_height_in',
+          'default_value' => '12',
+          'title' => language::translate(__CLASS__.':title_flat_envelope_height_in', 'Flat Envelope Height (in)'),
+          'description' => language::translate(__CLASS__.':description_flat_envelope_height_in', 'Outer height of your flat envelope'),
+          'function' => 'decimal()',
+        ],
+        [
+          'key' => 'flat_envelope_thickness_in',
+          'default_value' => '0.75',
+          'title' => language::translate(__CLASS__.':title_flat_envelope_thickness_in', 'Flat Envelope Thickness (in)'),
+          'description' => language::translate(__CLASS__.':description_flat_envelope_thickness_in', 'Thickest contents your flat envelope can hold'),
+          'function' => 'decimal()',
+        ],
+        [
+          'key' => 'flat_envelope_weight_oz',
+          'default_value' => '1',
+          'title' => language::translate(__CLASS__.':title_flat_envelope_weight_oz', 'Flat Envelope Weight (oz)'),
+          'description' => language::translate(__CLASS__.':description_flat_envelope_weight_oz', 'Empty weight of your flat envelope'),
           'function' => 'decimal()',
         ],
         [

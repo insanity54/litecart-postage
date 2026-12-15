@@ -4,13 +4,14 @@ Guidance for coding agents working in this repository.
 
 ## Project overview
 
-This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that offers USPS First-Class Mail only after a shipping address is entered and when the order is eligible by weight and dimensions. USPS ended First-Class Package Service in 2023, so this module offers **letters and flats** only: size determines the category (letter vs flat limits), then weight must qualify for that category. Built-in product weight (`weight` + `weight_class`) is converted to ounces, and built-in dimensions (`dim_x/y/z` + `dim_class`) are converted to inches. Per-category packaging margins (letter/flats weight margin in oz and letter/flats size margin in inches, all number inputs) are added to product weight and dimensions before comparing against the category limits (letters: 3.5 oz and 11.5 x 6.125 x 0.25 in; flats: 13 oz and 15 x 12 x 0.75 in), leaving room for packaging.
+This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that offers USPS First-Class Mail only after a shipping address is entered and when the order is eligible by weight and dimensions. USPS ended First-Class Package Service in 2023, so this module offers **letters and flats** only: size determines the category (letter vs flat limits), then weight must qualify for that category. Built-in product weight (`weight` + `weight_class`) is converted to ounces, and built-in dimensions (`dim_x/y/z` + `dim_class`) are converted to inches. Each category has a configurable envelope (outer length/height/thickness in inches plus empty weight in oz, all number inputs; defaults are the USPS maxima). An item is eligible when it fits inside its category's envelope, the envelope itself is within USPS limits (letters: 11.5 x 6.125 x 0.25 in, 3.5 oz; flats: 15 x 12 x 0.75 in, 13 oz), and item weight + envelope weight is under the category limit.
 
 ## Key files
 
 - `includes/modules/shipping/sm_usps_first_class.inc.php` — the shipping module (main logic).
 - `vmods/usps-first-class-admin-warning.xml` — vMod that warns admins about products missing built-in weight or dimensions.
 - `vmods/usps-first-class-admin-range-field.xml` — vMod that adds `range(min,max,step)` support for slider settings.
+- `vmods/usps-first-class-envelope-tester.xml` — vMod that adds envelope presets and a live eligibility tester to the module settings page.
 - `tests/` — small standalone PHP tests for the weight/dimension eligibility logic (no LiteCart runtime required).
 - `.github/workflows/nightly.yml` — nightly CI to validate the module.
 

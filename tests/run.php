@@ -23,10 +23,14 @@ assert_true(sm_usps_first_class::calculate_postage_cost(0, 0.82, 0.29) === null,
 $module = new sm_usps_first_class();
 $module->settings = [
   'status' => '1',
-  'letter_weight_margin_oz' => '0.5',
-  'letter_size_margin_in' => '0',
-  'flat_weight_margin_oz' => '1',
-  'flat_size_margin_in' => '0.25',
+  'letter_envelope_length_in' => '11.5',
+  'letter_envelope_height_in' => '6.125',
+  'letter_envelope_thickness_in' => '0.25',
+  'letter_envelope_weight_oz' => '0.5',
+  'flat_envelope_length_in' => '15',
+  'flat_envelope_height_in' => '12',
+  'flat_envelope_thickness_in' => '0.75',
+  'flat_envelope_weight_oz' => '1',
   'allow_letters' => '1',
   'allow_flats' => '1',
   'first_oz_cost' => '0.82',
@@ -43,37 +47,75 @@ assert_same('Chris Grimmett', $module->author, 'author is Chris Grimmett');
 assert_same('https://github.com/insanity54/litecart-postage', $module->website, 'website links to GitHub');
 assert_true(strpos($module->description, 'USPS rules') !== false, 'admin description includes USPS rules note');
 
-// per-category weight margins (fractions of an oz)
-assert_same_float(0.5, $module->get_letter_weight_margin_oz(), 'letter weight margin parses 1/2 oz');
-assert_same_float(1.0, $module->get_flat_weight_margin_oz(), 'flat weight margin is 1 oz');
-assert_same_float(12.0, $module->get_effective_max_weight_oz(), 'effective flat max is 13 oz minus flat margin');
-assert_same_float(3.0, $module->get_effective_letter_max_weight_oz(), 'effective letter max is 3.5 oz minus letter margin');
-assert_same_float(0.0, $module->get_letter_size_margin_in(), 'default letter size margin is 0 in');
-assert_same_float(0.25, $module->get_flat_size_margin_in(), 'default flat size margin is 0.25 in');
-assert_true(sm_usps_first_class::is_eligible_total(11.5 + 1.0, 13) === true, '11.5 oz product + 1 oz flat packaging margin is under 13 oz');
-assert_true(sm_usps_first_class::is_eligible_total(12.0 + 1.0, 13) === false, '12 oz product + 1 oz flat packaging margin hits the 13 oz limit');
-assert_true(sm_usps_first_class::is_eligible_total(3.0 + 0.5, 3.5) === false, '3 oz product + 1/2 oz letter packaging margin hits the 3.5 oz limit');
-$module->settings['flat_weight_margin_oz'] = '1/2';
-assert_same_float(12.5, $module->get_effective_max_weight_oz(), 'flat weight margin is configurable as a fraction');
-$module->settings['flat_weight_margin_oz'] = '20';
-assert_same_float(13.0, $module->get_flat_weight_margin_oz(), 'flat weight margin clamps to 13 oz');
+// envelope settings are exposed as number inputs
+$defined_keys = array_column($module->settings(), 'key');
+foreach (['letter_envelope_length_in', 'letter_envelope_height_in', 'letter_envelope_thickness_in', 'letter_envelope_weight_oz', 'flat_envelope_length_in', 'flat_envelope_height_in', 'flat_envelope_thickness_in', 'flat_envelope_weight_oz'] as $env_key) {
+  assert_true(in_array($env_key, $defined_keys, true), "settings define $env_key");
+}
+
+// envelope dimensions/weights (fixture mirrors the USPS-max defaults)
+assert_same_float(11.5, $module->get_letter_envelope_in()[0], 'letter envelope length');
+assert_same_float(6.125, $module->get_letter_envelope_in()[1], 'letter envelope height');
+assert_same_float(0.25, $module->get_letter_envelope_in()[2], 'letter envelope thickness');
+assert_same_float(15.0, $module->get_flat_envelope_in()[0], 'flat envelope length');
+assert_same_float(12.0, $module->get_flat_envelope_in()[1], 'flat envelope height');
+assert_same_float(0.75, $module->get_flat_envelope_in()[2], 'flat envelope thickness');
+assert_same_float(0.5, $module->get_letter_envelope_weight_oz(), 'letter envelope weight is 0.5 oz');
+assert_same_float(1.0, $module->get_flat_envelope_weight_oz(), 'flat envelope weight is 1 oz');
+assert_same_float(12.0, $module->get_effective_max_weight_oz(), 'effective flat max is 13 oz minus envelope weight');
+assert_same_float(3.0, $module->get_effective_letter_max_weight_oz(), 'effective letter max is 3.5 oz minus envelope weight');
+assert_true(sm_usps_first_class::is_eligible_total(11.5 + 1.0, 13) === true, '11.5 oz product + 1 oz flat envelope is under 13 oz');
+assert_true(sm_usps_first_class::is_eligible_total(12.0 + 1.0, 13) === false, '12 oz product + 1 oz flat envelope hits the 13 oz limit');
+assert_true(sm_usps_first_class::is_eligible_total(3.0 + 0.5, 3.5) === false, '3 oz product + 0.5 oz letter envelope hits the 3.5 oz limit');
+$module->settings['flat_envelope_weight_oz'] = '0.5';
+assert_same_float(12.5, $module->get_effective_max_weight_oz(), 'flat envelope weight is configurable');
+$module->settings['flat_envelope_weight_oz'] = '20';
+assert_same_float(13.0, $module->get_flat_envelope_weight_oz(), 'envelope weight clamps to 13 oz');
 assert_same_float(0.0, $module->get_effective_max_weight_oz(), 'effective flat max cannot go below zero');
+$module->settings['flat_envelope_weight_oz'] = '1';
+
+// envelope sides are normalized so entry order does not matter
+$module->settings['flat_envelope_length_in'] = '9';
+$module->settings['flat_envelope_height_in'] = '12';
+assert_same_float(12.0, $module->get_flat_envelope_in()[0], 'envelope sides sort descending');
+$module->settings['flat_envelope_length_in'] = '15';
+
+// legacy margin settings still work as fallbacks
+$saved_letter_env = [
+  $module->settings['letter_envelope_length_in'],
+  $module->settings['letter_envelope_height_in'],
+  $module->settings['letter_envelope_thickness_in'],
+  $module->settings['letter_envelope_weight_oz'],
+];
+$saved_flat_env = [
+  $module->settings['flat_envelope_length_in'],
+  $module->settings['flat_envelope_height_in'],
+  $module->settings['flat_envelope_thickness_in'],
+  $module->settings['flat_envelope_weight_oz'],
+];
+unset($module->settings['letter_envelope_length_in'], $module->settings['letter_envelope_height_in'], $module->settings['letter_envelope_thickness_in'], $module->settings['letter_envelope_weight_oz'], $module->settings['flat_envelope_length_in'], $module->settings['flat_envelope_height_in'], $module->settings['flat_envelope_thickness_in'], $module->settings['flat_envelope_weight_oz']);
+$module->settings['letter_weight_margin_oz'] = '3/4';
 $module->settings['flat_weight_margin_oz'] = '1';
+$module->settings['letter_size_margin_in'] = '0';
+$module->settings['flat_size_margin_in'] = '0.25';
+assert_same_float(0.75, $module->get_letter_envelope_weight_oz(), 'legacy letter weight margin becomes envelope weight');
+assert_same_float(1.0, $module->get_flat_envelope_weight_oz(), 'legacy flat weight margin becomes envelope weight');
+assert_same_float(11.5, $module->get_letter_envelope_in()[0], 'legacy letter size margin 0 derives the USPS-max letter envelope');
+assert_same_float(14.75, $module->get_flat_envelope_in()[0], 'legacy flat size margin 0.25 derives envelope from the USPS limit');
+assert_same_float(0.5, $module->get_flat_envelope_in()[2], 'legacy flat thickness is 0.75 minus the 0.25 margin');
+unset($module->settings['letter_weight_margin_oz'], $module->settings['flat_weight_margin_oz'], $module->settings['letter_size_margin_in'], $module->settings['flat_size_margin_in']);
+assert_same_float(0.5, $module->get_letter_envelope_weight_oz(), 'letter envelope weight defaults to 0.5 oz');
+assert_same_float(15.0, $module->get_flat_envelope_in()[0], 'flat envelope defaults to the USPS max');
+$module->settings['letter_envelope_length_in'] = $saved_letter_env[0];
+$module->settings['letter_envelope_height_in'] = $saved_letter_env[1];
+$module->settings['letter_envelope_thickness_in'] = $saved_letter_env[2];
+$module->settings['letter_envelope_weight_oz'] = $saved_letter_env[3];
+$module->settings['flat_envelope_length_in'] = $saved_flat_env[0];
+$module->settings['flat_envelope_height_in'] = $saved_flat_env[1];
+$module->settings['flat_envelope_thickness_in'] = $saved_flat_env[2];
+$module->settings['flat_envelope_weight_oz'] = $saved_flat_env[3];
 
-// legacy single weight margin still works as a fallback
-$saved_letter_margin = $module->settings['letter_weight_margin_oz'];
-$saved_flat_margin = $module->settings['flat_weight_margin_oz'];
-unset($module->settings['letter_weight_margin_oz'], $module->settings['flat_weight_margin_oz']);
-$module->settings['weight_margin_oz'] = '3/4';
-assert_same_float(0.75, $module->get_letter_weight_margin_oz(), 'legacy weight margin applies to letters');
-assert_same_float(0.75, $module->get_flat_weight_margin_oz(), 'legacy weight margin applies to flats');
-unset($module->settings['weight_margin_oz']);
-assert_same_float(0.5, $module->get_letter_weight_margin_oz(), 'letter margin defaults to 1/2 oz');
-assert_same_float(1.0, $module->get_flat_weight_margin_oz(), 'flat margin defaults to 1 oz');
-$module->settings['letter_weight_margin_oz'] = $saved_letter_margin;
-$module->settings['flat_weight_margin_oz'] = $saved_flat_margin;
-
-// fraction parsing/formatting
+// legacy fraction values still parse (used by the weight fallback)
 assert_same_float(0.5, sm_usps_first_class::parse_oz_value('1/2'), 'parses 1/2');
 assert_same_float(1.5, sm_usps_first_class::parse_oz_value('1 1/2'), 'parses mixed 1 1/2');
 assert_same_float(1.5, sm_usps_first_class::parse_oz_value('1-1/2'), 'parses mixed 1-1/2');
@@ -83,12 +125,6 @@ assert_same_float(2.0, sm_usps_first_class::parse_oz_value(2), 'parses int');
 assert_true(sm_usps_first_class::parse_oz_value('1/0') === null, 'zero denominator rejected');
 assert_true(sm_usps_first_class::parse_oz_value('abc') === null, 'garbage rejected');
 assert_true(sm_usps_first_class::parse_oz_value('') === null, 'empty rejected');
-assert_same('0', sm_usps_first_class::format_fraction_oz(0), 'formats 0');
-assert_same('1/2', sm_usps_first_class::format_fraction_oz(0.5), 'formats 1/2');
-assert_same('1', sm_usps_first_class::format_fraction_oz(1.0), 'formats 1');
-assert_same('1 1/2', sm_usps_first_class::format_fraction_oz(1.5), 'formats 1 1/2');
-assert_same('1/8', sm_usps_first_class::format_fraction_oz(0.125), 'formats 1/8');
-assert_same('2 3/4', sm_usps_first_class::format_fraction_oz(2.75), 'formats 2 3/4');
 
 // built-in weight resolution
 assert_same_float(4.0, $module->get_item_weight_oz(['weight' => 4.0, 'weight_class' => 'oz']), 'oz weight reads directly');
@@ -135,31 +171,47 @@ assert_same_float(10.0, $module->get_item_dimensions_in(['dim_x' => 25.4, 'dim_y
 assert_true($module->get_item_dimensions_in(['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.5]) === null, 'missing dim class rejected');
 assert_true($module->get_item_dimensions_in(['dim_x' => 0, 'dim_y' => 7, 'dim_z' => 0.5, 'dim_class' => 'in']) === null, 'zero dimension rejected');
 
-// mailpiece classification by size (size margin added to each side)
-assert_same('flat', $module->classify_mailpiece([$item_dims]), '10x7x0.5 in is a flat');
-assert_same('flat', $module->classify_mailpiece([['dim_x' => 14.5, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]), 'just under flat limits is a flat');
-assert_same('flat', $module->classify_mailpiece([['dim_x' => 14.7, 'dim_y' => 11.7, 'dim_z' => 0.5, 'dim_class' => 'in']]), '0.25 in margin added to 14.7x11.7x0.5 stays within flat limits');
-assert_true($module->classify_mailpiece([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]) === null, '0.25 in margin added to 14.8x11.8x0.6 exceeds flat limits');
-assert_true($module->classify_mailpiece([['dim_x' => 15, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === null, 'over 15 in long is ineligible');
-assert_true($module->classify_mailpiece([['dim_x' => 13, 'dim_y' => 12, 'dim_z' => 0.5, 'dim_class' => 'in']]) === null, '12 in middle side exceeds flat height with margin');
-assert_true($module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.75, 'dim_class' => 'in']]) === null, 'over 3/4 in thick is ineligible');
-assert_true($module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_class' => 'in']]) === null, 'missing dimension is ineligible');
-assert_true($module->classify_mailpiece([['product_id' => 999]]) === null, 'product without dimensions is ineligible');
-
-// letter classification needs a small/zero letter size margin (thickness limit is 1/4 in)
-$module->settings['letter_size_margin_in'] = '0';
-$module->settings['flat_size_margin_in'] = '0';
-assert_same('letter', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), '10x6x0.2 in is a letter');
+// mailpiece classification by envelope fit (fixture envelopes are the USPS maxima)
+assert_same('letter', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), '10x6x0.2 in fits the max letter envelope');
+assert_same('flat', $module->classify_mailpiece([$item_dims]), '10x7x0.5 in exceeds letter height and is a flat');
 assert_same('flat', $module->classify_mailpiece([['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), 'over 11-1/2 in long is a flat');
 assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.2, 'dim_class' => 'in']]), 'over 6-1/8 in high is a flat');
 assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.3, 'dim_class' => 'in']]), 'over 1/4 in thick is a flat');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]), '14.8x11.8x0.6 in fits the max flat envelope');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 15, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]), '15 in long fits the flat envelope exactly');
+assert_true($module->classify_mailpiece([['dim_x' => 15.1, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === null, 'over 15 in long fits no envelope');
+assert_true($module->classify_mailpiece([['dim_x' => 13, 'dim_y' => 12.1, 'dim_z' => 0.5, 'dim_class' => 'in']]) === null, 'over 12 in high fits no envelope');
+assert_true($module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.76, 'dim_class' => 'in']]) === null, 'over 3/4 in thick fits no envelope');
 assert_same('flat', $module->classify_mailpiece([
   ['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in'],
   ['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in'],
-]), 'any flat-sized item makes the mailpiece a flat');
-$module->settings['letter_size_margin_in'] = '0.25';
-$module->settings['flat_size_margin_in'] = '0.25';
-assert_same('flat', $module->classify_mailpiece([['dim_x' => 2, 'dim_y' => 2, 'dim_z' => 0.004, 'dim_class' => 'in']]), 'sticker with 0.25 in letter size margin exceeds letter thickness and is a flat');
+]), 'any item needing the flat envelope makes the mailpiece a flat');
+assert_true($module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 7, 'dim_class' => 'in']]) === null, 'missing dimension is ineligible');
+assert_true($module->classify_mailpiece([['product_id' => 999]]) === null, 'product without dimensions is ineligible');
+
+// a real #10 letter envelope (9.5 x 4.125 x 0.25) narrows what mails as a letter
+$module->settings['letter_envelope_length_in'] = '9.5';
+$module->settings['letter_envelope_height_in'] = '4.125';
+$module->settings['letter_envelope_thickness_in'] = '0.25';
+assert_same('letter', $module->classify_mailpiece([['dim_x' => 9, 'dim_y' => 4, 'dim_z' => 0.2, 'dim_class' => 'in']]), '9x4x0.2 in fits the #10 letter envelope');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), '10x6 in does not fit the #10 envelope and mails as a flat');
+assert_same('letter', $module->classify_mailpiece([['dim_x' => 2, 'dim_y' => 2, 'dim_z' => 0.004, 'dim_class' => 'in']]), 'sticker fits the #10 letter envelope');
+
+// a smaller flat envelope makes formerly-flat items ineligible
+$module->settings['flat_envelope_length_in'] = '12';
+$module->settings['flat_envelope_height_in'] = '9';
+$module->settings['flat_envelope_thickness_in'] = '0.5';
+assert_true($module->classify_mailpiece([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]) === null, 'item larger than the flat envelope is ineligible');
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 12, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), '12 in item fits the smaller flat envelope exactly');
+
+// a letter envelope beyond USPS letter limits cannot mail as a letter
+$module->settings['letter_envelope_length_in'] = '13';
+$module->settings['letter_envelope_height_in'] = '8';
+$module->settings['letter_envelope_thickness_in'] = '0.25';
+$module->settings['flat_envelope_length_in'] = '15';
+$module->settings['flat_envelope_height_in'] = '12';
+$module->settings['flat_envelope_thickness_in'] = '0.75';
+assert_same('flat', $module->classify_mailpiece([['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in']]), 'oversized letter envelope falls back to flat');
 
 // options: only eligible weight + dimensions + address + flats toggle
 $address = ['shipping_address' => ['country_code' => 'US', 'postcode' => '97205']];
@@ -180,9 +232,10 @@ $module->settings['allow_flats'] = '0';
 assert_true($module->options([$eligible_item], 0, 0, 'USD', $address) === null, 'flats disabled hides the option');
 $module->settings['allow_flats'] = '1';
 
-// letter-sized order: letters toggle + 3.5 oz category limit
-$module->settings['letter_size_margin_in'] = '0';
-$module->settings['flat_size_margin_in'] = '0';
+// letter-sized order: letters toggle + 3.5 oz category limit (USPS-max envelopes)
+$module->settings['letter_envelope_length_in'] = '11.5';
+$module->settings['letter_envelope_height_in'] = '6.125';
+$module->settings['letter_envelope_thickness_in'] = '0.25';
 $letter_item = ['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in', 'weight' => 2.0, 'weight_class' => 'oz', 'quantity' => 1];
 $opts_letter = $module->options([$letter_item], 0, 0, 'USD', $address);
 assert_true(is_array($opts_letter), 'letter-sized order returns an option');
@@ -195,8 +248,6 @@ $module->settings['allow_letters'] = '1';
 
 $heavy_letter_item = $letter_item;
 $heavy_letter_item['weight'] = 3.0;
-assert_true($module->options([$heavy_letter_item], 0, 0, 'USD', $address) === null, 'letter-sized piece hitting the 3.5 oz limit with margin is ineligible');
-$module->settings['letter_size_margin_in'] = '0';
-$module->settings['flat_size_margin_in'] = '0.25';
+assert_true($module->options([$heavy_letter_item], 0, 0, 'USD', $address) === null, 'letter-sized piece hitting the 3.5 oz limit with envelope weight is ineligible');
 
 echo "OK\n";
