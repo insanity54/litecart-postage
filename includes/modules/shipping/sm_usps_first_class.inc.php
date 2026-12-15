@@ -162,9 +162,25 @@
       return $default;
     }
 
-    public function get_size_margin_in() {
-      $margin = isset($this->settings['size_margin_in']) ? (float)$this->settings['size_margin_in'] : 0.25;
-      return max(0.0, $margin);
+    public function get_letter_size_margin_in() {
+      return $this->get_category_size_margin_in('letter_size_margin_in', 0.0);
+    }
+
+    public function get_flat_size_margin_in() {
+      return $this->get_category_size_margin_in('flat_size_margin_in', 0.25);
+    }
+
+    /**
+     * Resolve a category size margin in inches. Falls back to the legacy
+     * single 'size_margin_in' setting, then to the given default.
+     */
+    protected function get_category_size_margin_in($key, $default) {
+      foreach ([$key, 'size_margin_in'] as $setting_key) {
+        if (isset($this->settings[$setting_key]) && is_numeric($this->settings[$setting_key])) {
+          return max(0.0, (float)$this->settings[$setting_key]);
+        }
+      }
+      return $default;
     }
 
     public function get_effective_max_weight_oz() {
@@ -208,14 +224,16 @@
      * letter limit but within flat limits (15 x 12 x 3/4 in) is a flat; a
      * piece exceeding flat limits would be a package (ineligible here).
      *
-     * The configured size margin is added to each item dimension first, to
-     * account for packaging (envelope, tape, label). Items are checked
+     * Each category's size margin is added to the item dimensions for its
+     * own check, since a piece mailed as a letter gets letter packaging
+     * and a piece mailed as a flat gets flat packaging. Items are checked
      * individually; if any item is flat-sized, the mailpiece is a flat.
      * Missing/invalid dimensions make the mailpiece ineligible (null).
      * Weight eligibility is checked separately against the category limit.
      */
     public function classify_mailpiece($items) {
-      $size_margin_in = $this->get_size_margin_in();
+      $letter_margin_in = $this->get_letter_size_margin_in();
+      $flat_margin_in = $this->get_flat_size_margin_in();
       $mail_class = 'letter';
 
       foreach ($items as $item) {
@@ -226,22 +244,21 @@
         $sides = $dims;
         rsort($sides);
 
-        // Add the packaging margin to the item size before checking USPS limits.
-        $length = $sides[0] + $size_margin_in;
-        $height = $sides[1] + $size_margin_in;
-        $thickness = $sides[2] + $size_margin_in;
+        // Letter check: item plus letter packaging margin within letter limits.
+        $is_letter = ($sides[0] + $letter_margin_in <= self::USPS_LETTER_MAX_LENGTH_IN)
+          && ($sides[1] + $letter_margin_in <= self::USPS_LETTER_MAX_HEIGHT_IN)
+          && ($sides[2] + $letter_margin_in <= self::USPS_LETTER_MAX_THICKNESS_IN);
 
-        if ($length > self::USPS_MAX_LENGTH_IN
-          || $height > self::USPS_MAX_HEIGHT_IN
-          || $thickness > self::USPS_MAX_THICKNESS_IN) {
+        if ($is_letter) continue;
+
+        // Flat check: item plus flat packaging margin within flat limits.
+        if ($sides[0] + $flat_margin_in > self::USPS_MAX_LENGTH_IN
+          || $sides[1] + $flat_margin_in > self::USPS_MAX_HEIGHT_IN
+          || $sides[2] + $flat_margin_in > self::USPS_MAX_THICKNESS_IN) {
           return null;
         }
 
-        if ($length > self::USPS_LETTER_MAX_LENGTH_IN
-          || $height > self::USPS_LETTER_MAX_HEIGHT_IN
-          || $thickness > self::USPS_LETTER_MAX_THICKNESS_IN) {
-          $mail_class = 'flat';
-        }
+        $mail_class = 'flat';
       }
 
       return $mail_class;
@@ -450,25 +467,32 @@
           'function' => 'text()',
         ],
         [
-          'key' => 'size_margin_in',
-          'default_value' => '0.25',
-          'title' => language::translate(__CLASS__.':title_size_margin_in', 'Size Margin (in)'),
-          'description' => language::translate(__CLASS__.':description_size_margin_in', 'Inches reserved for packaging (envelope, tape, label). Added to each item\'s dimensions before checking the USPS First-Class limits (letters: 11-1/2 x 6-1/8 x 1/4 in; flats: 15 x 12 x 3/4 in). Default 0.25 in. Note: a letter must stay within 1/4 in thick after this margin is added, so use a small margin for letter mailers.'),
-          'function' => 'range(0,1,0.05)',
+          'key' => 'letter_weight_margin_oz',
+          'default_value' => '0.5',
+          'title' => language::translate(__CLASS__.':title_letter_weight_margin_oz', 'Letter Packaging Weight Margin (oz)'),
+          'description' => language::translate(__CLASS__.':description_letter_weight_margin_oz', 'Ounces reserved for letter packaging weight'),
+          'function' => 'decimal()',
         ],
         [
-          'key' => 'letter_weight_margin_oz',
-          'default_value' => '1/2',
-          'title' => language::translate(__CLASS__.':title_letter_weight_margin_oz', 'Letter Weight Margin (oz)'),
-          'description' => language::translate(__CLASS__.':description_letter_weight_margin_oz', 'Ounces reserved for letter packaging weight (envelope, tape, label). Added to the order\'s product weight before checking the USPS letter limit of 3.5 oz. Default 1/2 oz (effective max 3 oz).'),
-          'function' => 'select(' . self::fraction_select_options(range(0, 8)) . ')',
+          'key' => 'letter_size_margin_in',
+          'default_value' => '0',
+          'title' => language::translate(__CLASS__.':title_letter_size_margin_in', 'Letter Size Margin (in)'),
+          'description' => language::translate(__CLASS__.':description_letter_size_margin_in', 'Inches reserved for letter packaging size'),
+          'function' => 'decimal()',
         ],
         [
           'key' => 'flat_weight_margin_oz',
           'default_value' => '1',
-          'title' => language::translate(__CLASS__.':title_flat_weight_margin_oz', 'Flat Weight Margin (oz)'),
-          'description' => language::translate(__CLASS__.':description_flat_weight_margin_oz', 'Ounces reserved for flat packaging weight (envelope, tape, label). Added to the order\'s product weight before checking the USPS flat limit of 13 oz. Default 1 oz (effective max 12 oz).'),
-          'function' => 'select(' . self::fraction_select_options(array_merge(range(0, 16), [18, 20, 22, 24])) . ')',
+          'title' => language::translate(__CLASS__.':title_flat_weight_margin_oz', 'Flats Packaging Weight Margin (oz)'),
+          'description' => language::translate(__CLASS__.':description_flat_weight_margin_oz', 'Ounces reserved for flats packaging weight'),
+          'function' => 'decimal()',
+        ],
+        [
+          'key' => 'flat_size_margin_in',
+          'default_value' => '0.25',
+          'title' => language::translate(__CLASS__.':title_flat_size_margin_in', 'Flats Size Margin (in)'),
+          'description' => language::translate(__CLASS__.':description_flat_size_margin_in', 'Inches reserved for flats packaging size'),
+          'function' => 'decimal()',
         ],
         [
           'key' => 'allow_letters',
