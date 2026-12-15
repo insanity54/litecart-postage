@@ -24,7 +24,8 @@ $module = new sm_usps_first_class();
 $module->settings = [
   'status' => '1',
   'size_margin_in' => '0.25',
-  'weight_margin_oz' => '1',
+  'letter_weight_margin_oz' => '1/2',
+  'flat_weight_margin_oz' => '1',
   'allow_letters' => '1',
   'allow_flats' => '1',
   'first_oz_cost' => '0.82',
@@ -41,18 +42,51 @@ assert_same('Chris Grimmett', $module->author, 'author is Chris Grimmett');
 assert_same('https://github.com/insanity54/litecart-postage', $module->website, 'website links to GitHub');
 assert_true(strpos($module->description, 'USPS rules') !== false, 'admin description includes USPS rules note');
 
-// margins replace the fixed max-weight setting
-assert_same_float(1.0, $module->get_weight_margin_oz(), 'default weight margin is 1 oz');
-assert_same_float(12.0, $module->get_effective_max_weight_oz(), 'effective max is 13 oz minus weight margin');
+// per-category weight margins (fractions of an oz)
+assert_same_float(0.5, $module->get_letter_weight_margin_oz(), 'letter weight margin parses 1/2 oz');
+assert_same_float(1.0, $module->get_flat_weight_margin_oz(), 'flat weight margin is 1 oz');
+assert_same_float(12.0, $module->get_effective_max_weight_oz(), 'effective flat max is 13 oz minus flat margin');
+assert_same_float(3.0, $module->get_effective_letter_max_weight_oz(), 'effective letter max is 3.5 oz minus letter margin');
 assert_same_float(0.25, $module->get_size_margin_in(), 'default size margin is 0.25 in');
-assert_true(sm_usps_first_class::is_eligible_total(11.5 + 1.0, 13) === true, '11.5 oz product + 1 oz packaging margin is under 13 oz');
-assert_true(sm_usps_first_class::is_eligible_total(12.0 + 1.0, 13) === false, '12 oz product + 1 oz packaging margin hits the 13 oz limit');
-$module->settings['weight_margin_oz'] = '0.5';
-assert_same_float(12.5, $module->get_effective_max_weight_oz(), 'weight margin is configurable');
-$module->settings['weight_margin_oz'] = '20';
-assert_same_float(13.0, $module->get_weight_margin_oz(), 'weight margin clamps to 13 oz');
-assert_same_float(0.0, $module->get_effective_max_weight_oz(), 'effective max cannot go below zero');
-$module->settings['weight_margin_oz'] = '1';
+assert_true(sm_usps_first_class::is_eligible_total(11.5 + 1.0, 13) === true, '11.5 oz product + 1 oz flat packaging margin is under 13 oz');
+assert_true(sm_usps_first_class::is_eligible_total(12.0 + 1.0, 13) === false, '12 oz product + 1 oz flat packaging margin hits the 13 oz limit');
+assert_true(sm_usps_first_class::is_eligible_total(3.0 + 0.5, 3.5) === false, '3 oz product + 1/2 oz letter packaging margin hits the 3.5 oz limit');
+$module->settings['flat_weight_margin_oz'] = '1/2';
+assert_same_float(12.5, $module->get_effective_max_weight_oz(), 'flat weight margin is configurable as a fraction');
+$module->settings['flat_weight_margin_oz'] = '20';
+assert_same_float(13.0, $module->get_flat_weight_margin_oz(), 'flat weight margin clamps to 13 oz');
+assert_same_float(0.0, $module->get_effective_max_weight_oz(), 'effective flat max cannot go below zero');
+$module->settings['flat_weight_margin_oz'] = '1';
+
+// legacy single weight margin still works as a fallback
+$saved_letter_margin = $module->settings['letter_weight_margin_oz'];
+$saved_flat_margin = $module->settings['flat_weight_margin_oz'];
+unset($module->settings['letter_weight_margin_oz'], $module->settings['flat_weight_margin_oz']);
+$module->settings['weight_margin_oz'] = '3/4';
+assert_same_float(0.75, $module->get_letter_weight_margin_oz(), 'legacy weight margin applies to letters');
+assert_same_float(0.75, $module->get_flat_weight_margin_oz(), 'legacy weight margin applies to flats');
+unset($module->settings['weight_margin_oz']);
+assert_same_float(0.5, $module->get_letter_weight_margin_oz(), 'letter margin defaults to 1/2 oz');
+assert_same_float(1.0, $module->get_flat_weight_margin_oz(), 'flat margin defaults to 1 oz');
+$module->settings['letter_weight_margin_oz'] = $saved_letter_margin;
+$module->settings['flat_weight_margin_oz'] = $saved_flat_margin;
+
+// fraction parsing/formatting
+assert_same_float(0.5, sm_usps_first_class::parse_oz_value('1/2'), 'parses 1/2');
+assert_same_float(1.5, sm_usps_first_class::parse_oz_value('1 1/2'), 'parses mixed 1 1/2');
+assert_same_float(1.5, sm_usps_first_class::parse_oz_value('1-1/2'), 'parses mixed 1-1/2');
+assert_same_float(0.75, sm_usps_first_class::parse_oz_value('3/4'), 'parses 3/4');
+assert_same_float(0.25, sm_usps_first_class::parse_oz_value('0.25'), 'parses decimal');
+assert_same_float(2.0, sm_usps_first_class::parse_oz_value(2), 'parses int');
+assert_true(sm_usps_first_class::parse_oz_value('1/0') === null, 'zero denominator rejected');
+assert_true(sm_usps_first_class::parse_oz_value('abc') === null, 'garbage rejected');
+assert_true(sm_usps_first_class::parse_oz_value('') === null, 'empty rejected');
+assert_same('0', sm_usps_first_class::format_fraction_oz(0), 'formats 0');
+assert_same('1/2', sm_usps_first_class::format_fraction_oz(0.5), 'formats 1/2');
+assert_same('1', sm_usps_first_class::format_fraction_oz(1.0), 'formats 1');
+assert_same('1 1/2', sm_usps_first_class::format_fraction_oz(1.5), 'formats 1 1/2');
+assert_same('1/8', sm_usps_first_class::format_fraction_oz(0.125), 'formats 1/8');
+assert_same('2 3/4', sm_usps_first_class::format_fraction_oz(2.75), 'formats 2 3/4');
 
 // built-in weight resolution
 assert_same_float(4.0, $module->get_item_weight_oz(['weight' => 4.0, 'weight_class' => 'oz']), 'oz weight reads directly');
@@ -148,7 +182,7 @@ $letter_item = ['dim_x' => 10, 'dim_y' => 6, 'dim_z' => 0.2, 'dim_class' => 'in'
 $opts_letter = $module->options([$letter_item], 0, 0, 'USD', $address);
 assert_true(is_array($opts_letter), 'letter-sized order returns an option');
 assert_same('USPS First-Class Mail Letter', $opts_letter['options'][0]['name'], 'letter-sized order is labeled as a letter');
-assert_true(strpos($opts_letter['options'][0]['description'], 'First-Class letter: total 2 oz (limit 2.5 oz)') !== false, 'letter description shows letter limit');
+assert_true(strpos($opts_letter['options'][0]['description'], 'First-Class letter: total 2 oz (limit 3 oz)') !== false, 'letter description shows letter limit');
 
 $module->settings['allow_letters'] = '0';
 assert_true($module->options([$letter_item], 0, 0, 'USD', $address) === null, 'letters disabled hides letter option');
@@ -156,7 +190,7 @@ $module->settings['allow_letters'] = '1';
 
 $heavy_letter_item = $letter_item;
 $heavy_letter_item['weight'] = 3.0;
-assert_true($module->options([$heavy_letter_item], 0, 0, 'USD', $address) === null, 'letter-sized piece over 3.5 oz with margin is ineligible');
+assert_true($module->options([$heavy_letter_item], 0, 0, 'USD', $address) === null, 'letter-sized piece hitting the 3.5 oz limit with margin is ineligible');
 $module->settings['size_margin_in'] = '0.25';
 
 echo "OK\n";

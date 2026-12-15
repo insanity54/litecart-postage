@@ -26,7 +26,8 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 ## Settings
 
 - **Size Margin (in)** (slider, default `0.25`): inches reserved for envelope/box, tape, and label. Added to each item's dimensions before checking USPS limits (letters: 11½ × 6⅛ × ¼ in; flats: 15 × 12 × ¾ in). Note: with the default margin, padded thickness exceeds the ¼″ letter limit, so thin items classify as flats — use a small margin for letter mailers.
-- **Weight Margin (oz)** (slider, default `1`): ounces reserved for packaging weight (envelope, tape, label). Added to the order's product weight before checking the USPS 13 oz hard limit, so the default effective cutoff is 12 oz.
+- **Letter Weight Margin (oz)** (fraction select, default `1/2`): ounces reserved for letter packaging weight (envelope, tape, label). Added to the order's product weight before checking the USPS 3.5 oz letter limit (default effective cutoff 3 oz).
+- **Flat Weight Margin (oz)** (fraction select, default `1`): same idea for flats against the USPS 13 oz limit (default effective cutoff 12 oz). Margin values are chosen as fractions of an ounce (in eighths); decimals entered in older saved settings still work.
 - **Allow Letters**: enable/disable First-Class letters (up to 11½ × 6⅛ × ¼ in, 3.5 oz).
 - **Allow Flats**: enable/disable First-Class flats (exceed a letter limit, up to 15 × 12 × ¾ in, 13 oz).
 - **First Ounce Cost**: default `0.82`.

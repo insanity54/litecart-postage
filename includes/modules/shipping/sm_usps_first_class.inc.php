@@ -35,7 +35,6 @@
         }
       }
 
-      $weight_margin_oz = $this->get_weight_margin_oz();
       $total_oz = $this->calculate_total_oz($items);
 
       // Missing/invalid weight => do not offer.
@@ -50,9 +49,11 @@
       if ($mail_class === 'letter') {
         if (!$this->allows_letters()) return;
         $weight_limit_oz = self::USPS_LETTER_MAX_OZ;
+        $weight_margin_oz = $this->get_letter_weight_margin_oz();
       } else {
         if (!$this->allows_flats()) return;
         $weight_limit_oz = self::USPS_MAX_OZ;
+        $weight_margin_oz = $this->get_flat_weight_margin_oz();
       }
 
       // Packaging weight is added to the product weight before comparing
@@ -136,9 +137,29 @@
     public const USPS_LETTER_MAX_HEIGHT_IN = 6.125;
     public const USPS_LETTER_MAX_THICKNESS_IN = 0.25;
 
-    public function get_weight_margin_oz() {
-      $margin = isset($this->settings['weight_margin_oz']) ? (float)$this->settings['weight_margin_oz'] : 1.0;
-      return max(0.0, min($margin, self::USPS_MAX_OZ));
+    public function get_letter_weight_margin_oz() {
+      return $this->get_category_weight_margin_oz('letter_weight_margin_oz', 0.5);
+    }
+
+    public function get_flat_weight_margin_oz() {
+      return $this->get_category_weight_margin_oz('flat_weight_margin_oz', 1.0);
+    }
+
+    /**
+     * Resolve a category weight margin in ounces. Values may be entered as
+     * fractions ('1/2') or decimals ('0.5'). Falls back to the legacy single
+     * 'weight_margin_oz' setting, then to the given default.
+     */
+    protected function get_category_weight_margin_oz($key, $default) {
+      foreach ([$key, 'weight_margin_oz'] as $setting_key) {
+        if (isset($this->settings[$setting_key])) {
+          $margin = self::parse_oz_value($this->settings[$setting_key]);
+          if ($margin !== null) {
+            return max(0.0, min($margin, self::USPS_MAX_OZ));
+          }
+        }
+      }
+      return $default;
     }
 
     public function get_size_margin_in() {
@@ -147,7 +168,12 @@
     }
 
     public function get_effective_max_weight_oz() {
-      $max = self::USPS_MAX_OZ - $this->get_weight_margin_oz();
+      $max = self::USPS_MAX_OZ - $this->get_flat_weight_margin_oz();
+      return $max > 0 ? $max : 0.0;
+    }
+
+    public function get_effective_letter_max_weight_oz() {
+      $max = self::USPS_LETTER_MAX_OZ - $this->get_letter_weight_margin_oz();
       return $max > 0 ? $max : 0.0;
     }
 
@@ -348,6 +374,65 @@
       return $s === '' ? '0' : $s;
     }
 
+    /**
+     * Parse an ounce value entered as a decimal ('0.5'), a fraction
+     * ('1/2'), or a mixed number ('1 1/2' / '1-1/2').
+     * Returns float ounces, or null if unparseable.
+     */
+    public static function parse_oz_value($value) {
+      if (is_numeric($value)) return (float)$value;
+      if (!is_string($value)) return null;
+
+      $value = trim($value);
+      if ($value === '') return null;
+
+      if (preg_match('#^(?:(\d+)[\s\-]+)?(\d+)\s*/\s*(\d+)$#', $value, $m)) {
+        $denominator = (int)$m[3];
+        if ($denominator === 0) return null;
+        $whole = (isset($m[1]) && $m[1] !== '') ? (int)$m[1] : 0;
+        return $whole + ((int)$m[2] / $denominator);
+      }
+
+      return null;
+    }
+
+    /**
+     * Format an ounce value (in eighths) as a fraction string,
+     * e.g. 0 -> '0', 0.5 -> '1/2', 1.5 -> '1 1/2'.
+     */
+    public static function format_fraction_oz($value) {
+      if (!is_numeric($value)) return '0';
+
+      $value = (float)$value;
+      $whole = (int)floor($value);
+      $eighths = (int)round(($value - $whole) * 8);
+      if ($eighths === 8) { $whole++; $eighths = 0; }
+      if ($eighths === 0) return (string)$whole;
+
+      $divisor = self::gcd($eighths, 8);
+      $numerator = intdiv($eighths, $divisor);
+      $denominator = intdiv(8, $divisor);
+
+      return ($whole > 0 ? $whole . ' ' : '') . $numerator . '/' . $denominator;
+    }
+
+    private static function gcd($a, $b) {
+      while ($b) { list($a, $b) = [$b, $a % $b]; }
+      return $a;
+    }
+
+    /**
+     * Build a quoted, comma-separated fraction option list (in eighths)
+     * for a LiteCart select() setting function string.
+     */
+    private static function fraction_select_options($eighths_list) {
+      $labels = [];
+      foreach ($eighths_list as $eighths) {
+        $labels[] = '"' . self::format_fraction_oz($eighths / 8) . '"';
+      }
+      return implode(',', $labels);
+    }
+
     public function settings() {
       return [
         [
@@ -372,11 +457,18 @@
           'function' => 'range(0,1,0.05)',
         ],
         [
-          'key' => 'weight_margin_oz',
+          'key' => 'letter_weight_margin_oz',
+          'default_value' => '1/2',
+          'title' => language::translate(__CLASS__.':title_letter_weight_margin_oz', 'Letter Weight Margin (oz)'),
+          'description' => language::translate(__CLASS__.':description_letter_weight_margin_oz', 'Ounces reserved for letter packaging weight (envelope, tape, label). Added to the order\'s product weight before checking the USPS letter limit of 3.5 oz. Default 1/2 oz (effective max 3 oz).'),
+          'function' => 'select(' . self::fraction_select_options(range(0, 8)) . ')',
+        ],
+        [
+          'key' => 'flat_weight_margin_oz',
           'default_value' => '1',
-          'title' => language::translate(__CLASS__.':title_weight_margin_oz', 'Weight Margin (oz)'),
-          'description' => language::translate(__CLASS__.':description_weight_margin_oz', 'Ounces reserved for packaging weight (envelope, tape, label). Added to the order\'s product weight before checking the USPS First-Class hard limit of 13 oz. Default 1 oz (effective max 12 oz).'),
-          'function' => 'range(0,3,0.1)',
+          'title' => language::translate(__CLASS__.':title_flat_weight_margin_oz', 'Flat Weight Margin (oz)'),
+          'description' => language::translate(__CLASS__.':description_flat_weight_margin_oz', 'Ounces reserved for flat packaging weight (envelope, tape, label). Added to the order\'s product weight before checking the USPS flat limit of 13 oz. Default 1 oz (effective max 12 oz).'),
+          'function' => 'select(' . self::fraction_select_options(array_merge(range(0, 16), [18, 20, 22, 24])) . ')',
         ],
         [
           'key' => 'allow_letters',
