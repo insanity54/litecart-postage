@@ -62,7 +62,7 @@ php tests/run.php
 After `npm install` (installs Husky hooks from `.husky/`):
 
 - **Pre-commit** always bumps the semver version (patch by default) in the module's `$version` and `package.json`, staging the bump into the same commit. Use `BUMP=minor git commit ...` or `BUMP=major git commit ...` for a bigger bump; `HUSKY_SKIP_VERSION_BUMP=1 git commit ...` skips bumping entirely.
-- **Pre-push** creates a GitHub release for the new version: it pushes the branch, builds `litecart-postage-vX.Y.Z.zip` from the install files (module, `vmods/`, `assets/`, README), and runs `gh release create vX.Y.Z` with generated notes. Requires an authenticated GitHub CLI (`gh auth login`); if `gh` is missing or unauthenticated it warns and skips without blocking the push. Re-pushing an existing version is a no-op.
+- **Pre-push** creates a GitHub release for the new version: it pushes the commit to a temporary tag ref (so the release tag can target it; the branch itself is untouched), builds `litecart-postage-vX.Y.Z.zip` from the install files (module, `vmods/`, `assets/`, README), runs `gh release create vX.Y.Z` with generated notes, then deletes the temporary ref. Requires an authenticated GitHub CLI (`gh auth login`); if `gh` is missing or unauthenticated it warns and skips without blocking the push. Re-pushing an existing version is a no-op.
 
 ## Notes
 

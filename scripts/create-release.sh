@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Create a GitHub release (tag + zip asset) for the version at HEAD, via gh.
 # Called by the Husky pre-push hook. The commit must exist on the remote
-# before a tag can point at it, so this pushes the branch first
-# (--no-verify avoids recursing into this hook), then creates the release.
+# before a tag can point at it, so this pushes it to a temporary tag ref
+# first (--no-verify avoids recursing into this hook), creates the release
+# targeting it, then deletes the temporary ref. The branch being pushed is
+# left untouched so the outer push still succeeds.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -44,11 +46,16 @@ fi
 
 head_sha=$(git rev-parse HEAD)
 
-echo "Pushing $remote_ref so release $tag can target $head_sha ..."
-git push --no-verify origin "$head_sha:$remote_ref"
-
 zip="litecart-postage-$tag.zip"
-trap 'rm -f "$zip"' EXIT
+tmp_ref="refs/tags/tmp-$tag"
+cleanup() {
+  rm -f "$zip"
+  git push --no-verify origin --delete "$tmp_ref" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+echo "Pushing $head_sha to temporary ref $tmp_ref so release $tag can target it ..."
+git push --no-verify origin "$head_sha:$tmp_ref"
 
 git archive --format=zip --output="$zip" HEAD \
   includes/modules/shipping/sm_usps_first_class.inc.php \
