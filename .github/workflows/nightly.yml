@@ -63,15 +63,5 @@ jobs:
           # Lint a couple of core shipping modules as a canary that the PHP version can parse LiteCart code.
           php -l litecart/public_html/includes/modules/shipping/sm_zone_weight.inc.php
 
-      - name: "Smoke test: module can be loaded by PHP alongside a LiteCart-like stub"
-        run: |
-          php -r '
-            // Minimal smoke test: file is loadable and class is defined with expected API.
-            require "includes/modules/shipping/sm_usps_first_class.inc.php";
-            if (!class_exists("sm_usps_first_class")) { fwrite(STDERR, "class missing\n"); exit(1); }
-            $m = new ReflectionClass("sm_usps_first_class");
-            foreach (["options","settings","install","uninstall"] as $method) {
-              if (!$m->hasMethod($method)) { fwrite(STDERR, "missing method $method\n"); exit(1); }
-            }
-            echo "SMOKE OK\n";
-          '
+      - name: Smoke test module load
+        run: php tests/smoke.php
