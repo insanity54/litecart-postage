@@ -250,4 +250,39 @@ $heavy_letter_item = $letter_item;
 $heavy_letter_item['weight'] = 3.0;
 assert_true($module->options([$heavy_letter_item], 0, 0, 'USD', $address) === null, 'letter-sized piece hitting the 3.5 oz limit with envelope weight is ineligible');
 
+// envelope save validation mirrors the USPS maxima
+$valid_env = [
+  'letter_envelope_length_in' => '11.5', 'letter_envelope_height_in' => '6.125', 'letter_envelope_thickness_in' => '0.25', 'letter_envelope_weight_oz' => '0.5',
+  'flat_envelope_length_in' => '15', 'flat_envelope_height_in' => '12', 'flat_envelope_thickness_in' => '0.75', 'flat_envelope_weight_oz' => '1',
+];
+assert_true(sm_usps_first_class::validate_envelope_settings($valid_env) === [], 'USPS-max envelopes are valid');
+$bad_env = $valid_env;
+$bad_env['flat_envelope_thickness_in'] = '1.75';
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'flat thickness over 3/4 in is rejected');
+$bad_env = $valid_env;
+$bad_env['flat_envelope_length_in'] = '16';
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'flat length over 15 in is rejected');
+$bad_env = $valid_env;
+$bad_env['letter_envelope_height_in'] = '7';
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'letter height over 6-1/8 in is rejected');
+$bad_env = $valid_env;
+$bad_env['letter_envelope_length_in'] = '4';
+$bad_env['letter_envelope_height_in'] = '9';
+assert_true(sm_usps_first_class::validate_envelope_settings($bad_env) === [], 'swapped-but-valid letter envelope passes the sorted check');
+$bad_env = $valid_env;
+$bad_env['letter_envelope_weight_oz'] = '3.5';
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'letter envelope at the 3.5 oz limit is rejected');
+$bad_env = $valid_env;
+$bad_env['flat_envelope_weight_oz'] = '13';
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'flat envelope at the 13 oz limit is rejected');
+$bad_env = $valid_env;
+$bad_env['flat_envelope_length_in'] = '0';
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) >= 1, 'zero envelope dimension is rejected');
+$bad_env = $valid_env;
+unset($bad_env['flat_envelope_length_in']);
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) >= 1, 'missing envelope dimension is rejected');
+$bad_env = $valid_env;
+$bad_env['letter_envelope_weight_oz'] = '-1';
+assert_true(count(sm_usps_first_class::validate_envelope_settings($bad_env)) === 1, 'negative envelope weight is rejected');
+
 echo "OK\n";

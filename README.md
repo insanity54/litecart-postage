@@ -33,6 +33,8 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 - **Letter Envelope Weight (oz)** (number, default `0.5`): empty weight of your letter envelope. Added to product weight before checking the USPS 3.5 oz letter limit (default effective cutoff 3 oz).
 - **Flat Envelope Length / Height / Thickness (in)** (numbers, defaults `15` / `12` / `0.75` — the USPS flat maxima): same idea for your flat envelope.
 - **Flat Envelope Weight (oz)** (number, default `1`): empty weight of your flat envelope (default effective cutoff 12 oz of the 13 oz limit).
+
+> Envelope values are validated against the USPS maxima when saving (with the envelope-tester vMod): dimensions larger than the maxima, or an envelope weight meeting/exceeding the category limit, are rejected with an error and not saved.
 - **Allow Letters**: enable/disable First-Class letters (up to 11½ × 6⅛ × ¼ in, 3.5 oz).
 - **Allow Flats**: enable/disable First-Class flats (exceed a letter limit, up to 15 × 12 × ¾ in, 13 oz).
 - **First Ounce Cost**: default `0.82`.

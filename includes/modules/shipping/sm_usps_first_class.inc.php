@@ -236,6 +236,73 @@
       return $max > 0 ? $max : 0.0;
     }
 
+    /**
+     * Validate envelope settings against the USPS maxima. Returns a list
+     * of human-readable errors (empty when valid): every envelope
+     * dimension must be a positive number, the sorted dimensions must not
+     * exceed the USPS category maxima, and the envelope weight must be
+     * under the category weight limit. Used to reject oversized envelopes
+     * when the admin saves module settings.
+     */
+    public static function validate_envelope_settings($settings) {
+      if (!is_array($settings)) $settings = [];
+
+      $categories = [
+        'letter' => [
+          'label' => 'Letter',
+          'limits' => [self::USPS_LETTER_MAX_LENGTH_IN, self::USPS_LETTER_MAX_HEIGHT_IN, self::USPS_LETTER_MAX_THICKNESS_IN],
+          'max_oz' => self::USPS_LETTER_MAX_OZ,
+        ],
+        'flat' => [
+          'label' => 'Flat',
+          'limits' => [self::USPS_MAX_LENGTH_IN, self::USPS_MAX_HEIGHT_IN, self::USPS_MAX_THICKNESS_IN],
+          'max_oz' => self::USPS_MAX_OZ,
+        ],
+      ];
+
+      $errors = [];
+
+      foreach ($categories as $category => $config) {
+        $dims = [];
+        $dims_valid = true;
+
+        foreach (['length', 'height', 'thickness'] as $side) {
+          $value = $settings[$category . '_envelope_' . $side . '_in'] ?? null;
+          if (!is_numeric($value) || (float)$value <= 0) {
+            $errors[] = $config['label'] . ' envelope ' . $side . ' must be a number greater than 0.';
+            $dims_valid = false;
+          } else {
+            $dims[] = (float)$value;
+          }
+        }
+
+        if ($dims_valid) {
+          $sorted = $dims;
+          rsort($sorted);
+          $limits = $config['limits'];
+          if ($sorted[0] > $limits[0] || $sorted[1] > $limits[1] || $sorted[2] > $limits[2]) {
+            $errors[] = $config['label'] . ' envelope ('
+              . implode(' × ', array_map([self::class, 'format_dimension'], $sorted)) . ' in) exceeds the USPS maxima ('
+              . implode(' × ', array_map([self::class, 'format_dimension'], $limits)) . ' in).';
+          }
+        }
+
+        $weight = $settings[$category . '_envelope_weight_oz'] ?? null;
+        if (!is_numeric($weight) || (float)$weight < 0) {
+          $errors[] = $config['label'] . ' envelope weight must be a number (0 or more).';
+        } elseif ((float)$weight >= $config['max_oz']) {
+          $errors[] = $config['label'] . ' envelope weight must be under the ' . self::format_dimension($config['max_oz']) . ' oz USPS limit.';
+        }
+      }
+
+      return $errors;
+    }
+
+    private static function format_dimension($value) {
+      $s = rtrim(rtrim(number_format((float)$value, 4, '.', ''), '0'), '.');
+      return $s === '' ? '0' : $s;
+    }
+
     public function get_first_oz_cost() {
       $cost = isset($this->settings['first_oz_cost']) ? (float)$this->settings['first_oz_cost'] : 0.82;
       return $cost >= 0 ? $cost : 0.0;
