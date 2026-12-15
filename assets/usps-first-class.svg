@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40" role="img" aria-label="USPS First-Class Mail">
+  <rect x="1" y="1" width="118" height="38" rx="4" fill="#ffffff" stroke="#333366" stroke-width="2"/>
+  <rect x="5" y="5" width="34" height="30" rx="3" fill="#333366"/>
+  <path d="M10 12h24v2H10zm0 6h24v2H10zm0 6h16v2H10z" fill="#ffffff" opacity="0.95"/>
+  <path d="M34 8l6 5-6 5z" fill="#cc0000"/>
+  <text x="45" y="16" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="700" fill="#333366">USPS</text>
+  <text x="45" y="29" font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="700" fill="#333366">FIRST-CLASS MAIL</text>
+</svg>

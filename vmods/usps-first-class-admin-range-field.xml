@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vmod>
+  <name>USPS First Class - range() form function support</name>
+  <version>1.0.0</version>
+  <description>Adds range(min,max,step) support to form_draw_function() so module settings can use a slider.</description>
+  <author>litecart-postage</author>
+
+  <file name="includes/functions/func_form.inc.php">
+    <operation method="before" type="multiline" onerror="warning">
+      <find><![CDATA[
+      case 'regional_input': //Deprecated
+      case 'regional_text':
+      ]]></find>
+      <insert><![CDATA[
+      case 'range':
+      case 'slider':
+        $min = (isset($options[0]) && $options[0] !== '') ? $options[0] : 0;
+        $max = (isset($options[1]) && $options[1] !== '') ? $options[1] : 100;
+        $step = (isset($options[2]) && $options[2] !== '') ? $options[2] : 1;
+        return '<div class="input-group" style="max-width: 360px;">'
+             . '  ' . form_draw_range_slider($name, $input, $min, $max, $step, $parameters . ' oninput="this.nextElementSibling.value=this.value"') . PHP_EOL
+             . '  <output class="input-group-text" style="min-width: 4em; justify-content: center;">'. functions::escape_html($input === true ? form_reinsert_value($name) : $input) .'</output>' . PHP_EOL
+             . '</div>';
+
+      ]]></insert>
+    </operation>
+  </file>
+</vmod>

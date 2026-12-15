@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vmod>
+  <name>USPS First Class Weight Attribute Warning</name>
+  <version>1.1.0</version>
+  <description>Shows an admin warning on the product edit page when a product is missing the built-in weight required for USPS First Class Mail eligibility.</description>
+  <author>litecart-postage</author>
+
+  <file name="admin/catalog.app/edit_product.inc.php">
+    <operation method="after" type="multiline" onerror="warning">
+      <find><![CDATA[
+  document::$snippets['title'][] = !empty($product->data['id']) ? language::translate('title_edit_product', 'Edit Product') . ': '. $product->data['name'][language::$selected['code']] : language::translate('title_create_new_product', 'Create New Product');
+      ]]></find>
+      <insert><![CDATA[
+
+  // USPS First Class postage eligibility warning (litecart-postage)
+  try {
+    $usps_enabled = false;
+
+    $usps_module_query = database::query(
+      "select settings, status from ". DB_TABLE_PREFIX ."modules
+      where module_id = 'sm_usps_first_class'
+      limit 1;"
+    );
+
+    if ($usps_module_row = database::fetch($usps_module_query)) {
+      $usps_settings = json_decode($usps_module_row['settings'], true);
+      $usps_enabled = !isset($usps_settings['status']) || preg_match('#^(1|active|enabled|on|true|yes)$#i', (string)$usps_settings['status']);
+      if (isset($usps_module_row['status'])) {
+        $usps_enabled = (bool)$usps_module_row['status'] || $usps_enabled;
+      }
+    }
+
+    if ($usps_enabled && !empty($product->data['id'])) {
+      $usps_weight = isset($product->data['weight']) ? (float)$product->data['weight'] : 0;
+      $usps_weight_class = isset($product->data['weight_class']) ? trim((string)$product->data['weight_class']) : '';
+
+      if ($usps_weight <= 0 || $usps_weight_class === '') {
+        $usps_name = isset($product->data['name'][language::$selected['code']]) && $product->data['name'][language::$selected['code']] !== ''
+          ? $product->data['name'][language::$selected['code']]
+          : language::translate('text_this_item', 'this item');
+        notices::add('warnings', strtr(language::translate('warning_product_missing_usps_weight_attribute', 'Item %name is missing a weight attribute. Please add a weight attribute to facilitate postage eligibility checks.'), [
+          '%name' => $usps_name,
+        ]));
+      }
+    }
+  } catch (Exception $e) {
+    // Fail silently; warning should never break admin product editing.
+  }
+      ]]></insert>
+    </operation>
+  </file>
+</vmod>
