@@ -7,8 +7,8 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 - Adds a shipping option named **USPS First-Class Mail Flat** (USPS ended First-Class Package Service in 2023, so there are no parcels).
 - Only appears after the customer has entered a shipping address (country + city/postcode/address), and only when **Allow Flats** is enabled.
 - Uses LiteCart’s built-in product **Weight + Weight Class** and **Dimensions (x/y/z) + Length Class** on every cart item, converted to ounces/inches.
-- Eligible only when total weight is **> 0 oz** and **< (13 oz − Weight Margin)**. Missing/invalid/unconvertible weight or dimensions hides the option.
-- Strict size enforcement per item: longest side <= `15 in − Size Margin`, next side <= `12 in − Size Margin`, shortest side <= `0.75 in − Size Margin`. Items that are rigid or not uniformly thick cannot be detected automatically; the admin note in the module settings explains this.
+- Eligible only when **product weight + Weight Margin < 13 oz** (equivalently, total weight < `13 oz − Weight Margin`). Missing/invalid/unconvertible weight or dimensions hides the option.
+- Strict size enforcement per item: **each item side + Size Margin** must be <= 15 in (longest), 12 in (next), and 0.75 in (shortest). Items that are rigid or not uniformly thick cannot be detected automatically; the admin note in the module settings explains this.
 - Postage is calculated by billed whole ounces (fractions round up): `first_oz_cost + (additional_oz * additional_oz_cost) + handling_fee`.
 - Option description shows total weight/effective limit plus a configurable disclaimer.
 
@@ -25,8 +25,8 @@ LiteCart 2.x shipping module that offers **USPS First-Class Mail** at checkout w
 
 ## Settings
 
-- **Size Margin (in)** (slider, default `0.25`): inches reserved for envelope/box, tape, and label. Subtracted from the USPS First-Class flat limits (15 in long, 12 in high, 3/4 in thick) so margin is left for packaging.
-- **Weight Margin (oz)** (slider, default `1`): ounces reserved for packaging weight (envelope, tape, label). Subtracted from the USPS 13 oz hard limit, so the default effective cutoff is 12 oz.
+- **Size Margin (in)** (slider, default `0.25`): inches reserved for envelope/box, tape, and label. Added to each item's dimensions before checking the USPS flat limits (15 in long, 12 in high, 3/4 in thick).
+- **Weight Margin (oz)** (slider, default `1`): ounces reserved for packaging weight (envelope, tape, label). Added to the order's product weight before checking the USPS 13 oz hard limit, so the default effective cutoff is 12 oz.
 - **Allow Flats**: enable/disable First-Class flats entirely.
 - **First Ounce Cost**: default `0.82`.
 - **Additional Ounce Cost**: per additional oz/fraction, default `0.29`.

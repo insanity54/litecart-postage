@@ -35,12 +35,16 @@
         }
       }
 
+      $weight_margin_oz = $this->get_weight_margin_oz();
       $effective_max_oz = $this->get_effective_max_weight_oz();
       $total_oz = $this->calculate_total_oz($items);
 
       // Missing/invalid weight or not eligible => do not offer.
       if ($total_oz === null) return;
-      if (!$this->is_eligible_total($total_oz, $effective_max_oz)) return;
+
+      // Packaging weight is added to the product weight before comparing
+      // against the USPS First-Class hard limit of 13 oz.
+      if (!$this->is_eligible_total($total_oz + $weight_margin_oz, self::USPS_MAX_OZ)) return;
 
       // Strict item-level dimensional eligibility for First-Class flats.
       if (!$this->items_are_dimension_eligible($items)) return;
@@ -146,23 +150,25 @@
     /**
      * Strict item-level dimension eligibility. USPS First-Class flats must be
      * no more than 15 inches long, 12 inches high, and 3/4 inch thick. The
-     * configured size margin is subtracted from each limit to account for
-     * packaging (envelope, tape, label). Missing/invalid dimensions make the
-     * item ineligible.
+     * configured size margin is added to each item dimension to account for
+     * packaging (envelope, tape, label) before comparing against the limits.
+     * Missing/invalid dimensions make the item ineligible.
      */
     public function items_are_dimension_eligible($items) {
+      $size_margin_in = $this->get_size_margin_in();
+
       foreach ($items as $item) {
         $dims = $this->get_item_dimensions_in($item);
         if ($dims === null) return false;
 
-        $limit_length = self::USPS_MAX_LENGTH_IN - $this->get_size_margin_in();
-        $limit_height = self::USPS_MAX_HEIGHT_IN - $this->get_size_margin_in();
-        $limit_thickness = self::USPS_MAX_THICKNESS_IN - $this->get_size_margin_in();
-
         // Normalize so largest side is length, middle height, smallest thickness.
         $sides = $dims;
         rsort($sides);
-        if ($sides[0] > $limit_length || $sides[1] > $limit_height || $sides[2] > $limit_thickness) {
+
+        // Add the packaging margin to the item size before checking USPS limits.
+        if (($sides[0] + $size_margin_in > self::USPS_MAX_LENGTH_IN)
+          || ($sides[1] + $size_margin_in > self::USPS_MAX_HEIGHT_IN)
+          || ($sides[2] + $size_margin_in > self::USPS_MAX_THICKNESS_IN)) {
           return false;
         }
       }
@@ -316,21 +322,21 @@
           'key' => 'size_margin_in',
           'default_value' => '0.25',
           'title' => language::translate(__CLASS__.':title_size_margin_in', 'Size Margin (in)'),
-          'description' => language::translate(__CLASS__.':description_size_margin_in', 'Inches reserved for packaging/envelope/tape/label. Subtracted from the USPS First-Class flat limits (15 in long, 12 in high, 3/4 in thick). Default 0.25 in.'),
+          'description' => language::translate(__CLASS__.':description_size_margin_in', 'Inches reserved for packaging (envelope, tape, label). Added to each item\'s dimensions before checking the USPS First-Class flat limits (15 in long, 12 in high, 3/4 in thick). Default 0.25 in.'),
           'function' => 'range(0,1,0.05)',
         ],
         [
           'key' => 'weight_margin_oz',
           'default_value' => '1',
           'title' => language::translate(__CLASS__.':title_weight_margin_oz', 'Weight Margin (oz)'),
-          'description' => language::translate(__CLASS__.':description_weight_margin_oz', 'Ounces reserved for packaging weight (envelope, tape, label). Subtracted from the USPS First-Class hard limit of 13 oz. Default 1 oz (effective max 12 oz).'),
+          'description' => language::translate(__CLASS__.':description_weight_margin_oz', 'Ounces reserved for packaging weight (envelope, tape, label). Added to the order\'s product weight before checking the USPS First-Class hard limit of 13 oz. Default 1 oz (effective max 12 oz).'),
           'function' => 'range(0,3,0.1)',
         ],
         [
           'key' => 'allow_flats',
           'default_value' => '1',
           'title' => language::translate(__CLASS__.':title_allow_flats', 'Allow Flats'),
-          'description' => language::translate(__CLASS__.':description_allow_flats', 'Allow USPS First-Class Mail flats (letters/flats up to 3/4 inch thick). USPS discontinued First-Class Package Service in 2023.'),
+          'description' => language::translate(__CLASS__.':description_allow_flats', 'Allow USPS First-Class Mail flats (letters/flats up to 3/4 inch thick). Not to be confused with First-Class Package Service which was discontinued in 2023.'),
           'function' => 'toggle("y/n")',
         ],
         [

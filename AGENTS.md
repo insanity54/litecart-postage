@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## Project overview
 
-This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that offers USPS First-Class Mail only after a shipping address is entered and when the order is eligible by weight and dimensions. USPS ended First-Class Package Service in 2023, so this module offers **flats** only. Built-in product weight (`weight` + `weight_class`) is converted to ounces, and built-in dimensions (`dim_x/y/z` + `dim_class`) are converted to inches. The 13 oz USPS hard limit and the 15 x 12 x 0.75 in flat limits are reduced by configurable weight/size margins that leave room for packaging.
+This repo contains a LiteCart 2.x shipping module (`sm_usps_first_class`) that offers USPS First-Class Mail only after a shipping address is entered and when the order is eligible by weight and dimensions. USPS ended First-Class Package Service in 2023, so this module offers **flats** only. Built-in product weight (`weight` + `weight_class`) is converted to ounces, and built-in dimensions (`dim_x/y/z` + `dim_class`) are converted to inches. Configurable weight/size margins are added to product weight and dimensions before comparing against the 13 oz USPS hard limit and the 15 x 12 x 0.75 in flat limits, leaving room for packaging.
 
 ## Key files
 

@@ -44,6 +44,8 @@ assert_true(strpos($module->description, 'USPS rules') !== false, 'admin descrip
 assert_same_float(1.0, $module->get_weight_margin_oz(), 'default weight margin is 1 oz');
 assert_same_float(12.0, $module->get_effective_max_weight_oz(), 'effective max is 13 oz minus weight margin');
 assert_same_float(0.25, $module->get_size_margin_in(), 'default size margin is 0.25 in');
+assert_true(sm_usps_first_class::is_eligible_total(11.5 + 1.0, 13) === true, '11.5 oz product + 1 oz packaging margin is under 13 oz');
+assert_true(sm_usps_first_class::is_eligible_total(12.0 + 1.0, 13) === false, '12 oz product + 1 oz packaging margin hits the 13 oz limit');
 $module->settings['weight_margin_oz'] = '0.5';
 assert_same_float(12.5, $module->get_effective_max_weight_oz(), 'weight margin is configurable');
 $module->settings['weight_margin_oz'] = '20';
@@ -99,6 +101,8 @@ assert_true($module->get_item_dimensions_in(['dim_x' => 0, 'dim_y' => 7, 'dim_z'
 // strict First-Class flat size checks (margin subtracted from 15x12x0.75)
 assert_true($module->items_are_dimension_eligible([$item_dims]) === true, '10x7x0.5 in is eligible');
 assert_true($module->items_are_dimension_eligible([['dim_x' => 14.5, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === true, 'just under limits is eligible');
+assert_true($module->items_are_dimension_eligible([['dim_x' => 14.7, 'dim_y' => 11.7, 'dim_z' => 0.5, 'dim_class' => 'in']]) === true, '0.25 in margin added to 14.7x11.7x0.5 stays within limits');
+assert_true($module->items_are_dimension_eligible([['dim_x' => 14.8, 'dim_y' => 11.8, 'dim_z' => 0.6, 'dim_class' => 'in']]) === false, '0.25 in margin added to 14.8x11.8x0.6 exceeds limits');
 assert_true($module->items_are_dimension_eligible([['dim_x' => 15, 'dim_y' => 11, 'dim_z' => 0.5, 'dim_class' => 'in']]) === false, 'over 15 in long is ineligible');
 assert_true($module->items_are_dimension_eligible([['dim_x' => 13, 'dim_y' => 12, 'dim_z' => 0.5, 'dim_class' => 'in']]) === false, '12 in middle side is ineligible with margin');
 assert_true($module->items_are_dimension_eligible([['dim_x' => 10, 'dim_y' => 7, 'dim_z' => 0.75, 'dim_class' => 'in']]) === false, 'over 3/4 in thick is ineligible');
