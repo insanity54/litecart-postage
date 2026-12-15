@@ -14,10 +14,10 @@
       $this->description = language::translate(__CLASS__.':description', 'Offers USPS First-Class Mail letters and flats for eligible orders') . '<br><br>'
         . '<strong>'. language::translate(__CLASS__.':title_usps_rules', 'USPS rules (admin note)') .'</strong><br>'
         . language::translate(__CLASS__.':text_usps_rules_intro', 'Size determines whether a piece is a letter or a flat; weight then determines whether it qualifies for that category:') . '<br>'
-        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_letter', 'Letters: up to 11-1/2" long, 6-1/8" high, 1/4" thick, and 3.5 oz.') .'<br>'
-        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_flat', 'Flats: exceed at least one letter limit, but no more than 15" long, 12" high, or 3/4" thick, up to 13 oz; must be flexible (not rigid) and uniformly thick.') .'<br>'
-        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_package', 'Rigid, lumpy, or oversize pieces are treated as packages, not First-Class Mail.') .'<br><br>'
-        . language::translate(__CLASS__.':text_usps_rules_note', 'This module checks that each item fits in your letter or flat envelope, and that the envelope itself meets USPS limits. It cannot detect rigidity or uneven thickness, so confirm those manually.');
+        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_letter', 'Letters: rectangular, up to 11-1/2" long, 6-1/8" high, 1/4" thick, and 3.5 oz.') .'<br>'
+        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_flat', 'Flats: exceed at least one letter limit, but no more than 15" long, 12" high, or 3/4" thick, up to 13 oz; must be rectangular, flexible (not rigid), and uniformly thick.') .'<br>'
+        . '&#8226; '. language::translate(__CLASS__.':text_usps_rule_package', 'Rigid, lumpy, square, or vertical letters (or letters with clasps, string, or buttons) are nonmachinable: they still mail as letters, with a $0.49 surcharge (currently), not at package prices. Flats that are rigid, nonrectangular, not uniformly thick, or exceed the flat maxima are charged package prices.') .'<br><br>'
+        . language::translate(__CLASS__.':text_usps_rules_note', 'This module checks that each item fits in your letter or flat envelope, and that the envelope itself meets USPS size and weight limits. It cannot detect rigidity, uneven thickness, or other nonmachinable characteristics, so confirm those manually — they can add a surcharge to a letter or make a flat ineligible at flat prices.');
     }
 
     public function options($items, $subtotal, $tax, $currency_code, $customer) {
@@ -612,14 +612,14 @@
           'key' => 'allow_letters',
           'default_value' => '1',
           'title' => language::translate(__CLASS__.':title_allow_letters', 'Allow Letters'),
-          'description' => language::translate(__CLASS__.':description_allow_letters', 'Allow USPS First-Class Mail letters (up to 11-1/2 in long, 6-1/8 in high, 1/4 in thick, and 3.5 oz).'),
+          'description' => language::translate(__CLASS__.':description_allow_letters', 'Allow USPS First-Class Mail letters (rectangular, up to 11-1/2 in long, 6-1/8 in high, 1/4 in thick, and 3.5 oz).'),
           'function' => 'toggle("y/n")',
         ],
         [
           'key' => 'allow_flats',
           'default_value' => '1',
           'title' => language::translate(__CLASS__.':title_allow_flats', 'Allow Flats'),
-          'description' => language::translate(__CLASS__.':description_allow_flats', 'Allow USPS First-Class Mail flats (exceed at least one letter limit, but up to 15 in long, 12 in high, 3/4 in thick, and 13 oz). Not to be confused with First-Class Package Service which was discontinued in 2023.'),
+          'description' => language::translate(__CLASS__.':description_allow_flats', 'Allow USPS First-Class Mail flats (rectangular, flexible, and uniformly thick; exceed at least one letter limit, but up to 15 in long, 12 in high, 3/4 in thick, and 13 oz). Not to be confused with First-Class Package Service which was discontinued in 2023.'),
           'function' => 'toggle("y/n")',
         ],
         [
