@@ -6,7 +6,7 @@
     public $name = 'USPS First Class Mail';
     public $description = '';
     public $author = 'Chris Grimmett';
-    public $version = '1.0.4';
+    public $version = '1.0.5';
     public $website = 'https://github.com/insanity54/litecart-postage';
 
     public function __construct() {

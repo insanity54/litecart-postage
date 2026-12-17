@@ -66,5 +66,7 @@ After `npm install` (installs Husky hooks from `.husky/`):
 
 ## Notes
 
+![CI](https://github.com/insanity54/litecart-postage/actions/workflows/nightly.yml/badge.svg)
+
 - Developed by Chris Grimmett — <https://github.com/insanity54/litecart-postage>.
 - Confirm current USPS First-Class rules/rates for your use case; defaults are configurable.
