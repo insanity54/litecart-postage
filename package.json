@@ -1,6 +1,6 @@
 {
   "name": "litecart-postage",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "LiteCart 2.x shipping module: USPS First-Class Mail letters and large envelopes (flats)",
   "scripts": {

@@ -64,9 +64,11 @@ git archive --format=zip --output="$zip" HEAD \
   README.md
 
 echo "Creating GitHub release $tag ..."
-gh release create "$tag" "$zip" \
+if ! gh release create "$tag" "$zip" \
   --title "$tag" \
   --target "$head_sha" \
-  --generate-notes
+  --generate-notes; then
+  echo "warning: unable to create release $tag (run 'gh auth refresh -h github.com -s workflow' first). Skipping." >&2
+fi
 
 echo "Created GitHub release $tag"
